@@ -85,7 +85,7 @@ nav button[aria-current=true]{color:var(--acc)}
 .st{display:flex;gap:6px;align-items:center;margin:6px 0}.st input,.st select{min-height:40px}
 .st .ghost.sm,.adds .sm{min-height:40px;padding:0 8px;font-size:15px}
 .grp{border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin:8px 0}
-.st .pill{flex:none}.st input{flex:1}
+.st .pill{flex:none}.ins{display:block;min-height:28px;padding:0 4px;border:0;background:none;color:var(--rest);font-size:14px;margin-top:4px}.st input[type=number]{min-width:56px}.st input{flex:1}
 .pw{background:var(--work);color:#fff}.pr{background:var(--rest);color:#fff}
 dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(560px,94vw);padding:0}
 dialog::backdrop{background:rgba(0,0,0,.55)}
@@ -176,7 +176,7 @@ function norm(w){
  const b=(w.blocks||[]).map(x=>{const t=['sets','interval','timer','emom','seq'].includes(x.type)?x.type:'sets';
   return {type:t,name:String(x.name||''),sets:n(x.sets,1)||1,reps:String(x.reps??''),rest:n(x.rest,t=='interval'?10:60),note:String(x.note||''),
    work:n(x.work,20),rounds:n(x.rounds,8)||1,setRest:n(x.setRest,0),exercises:Array.isArray(x.exercises)?x.exercises.map(String).filter(Boolean):[],
-   dur:n(x.dur,60),every:n(x.every,60)||60,restAfter:n(x.restAfter,0),restName:String(x.restName||''),text:String(x.text||''),steps:Array.isArray(x.steps)?x.steps:null,wmode:x.wmode=='reps'?'reps':'time'}});
+   dur:n(x.dur,60),every:n(x.every,60)||60,restAfter:n(x.restAfter,0),restBefore:n(x.restBefore,0),restName:String(x.restName||''),text:String(x.text||''),steps:Array.isArray(x.steps)?x.steps:null,wmode:x.wmode=='reps'?'reps':'time'}});
  return {id:w.id||uid(),name:String(w.name||'Workout'),prep:n(w.prep,10),blocks:b};
 }
 W=W.map(norm);
@@ -187,6 +187,7 @@ function segs(w){
  if(w.prep)push('prep','Preparati','',w.prep);
  w.blocks.forEach((b,bi)=>{
   const last=bi==w.blocks.length-1;
+  if(b.restBefore)push('rest','Rest',b.name?'Poi: '+b.name:'',b.restBefore);
   if(b.type=='seq'){flat(stepsOf(b)).forEach(st=>{
    if(st.k=='rest')push('rest','Rest',st.lbl||fmtL(st.d),st.d,b.name+(b.text?': '+b.text:''));
    else if(st.k=='emom'){for(let i=1;i<=st.n;i++)push('work',b.name,`EMOM ${i}/${st.n} · ${st.lbl}`,60,b.text)}
@@ -240,23 +241,24 @@ $('#wlist').addEventListener('click',e=>{const t=e.target.closest('button');if(!
 
 /* ---------- editor ---------- */
 let edI=-1,edW=null;
-const F={sets:[['name','Esercizio','t'],['sets','Serie','n'],['reps','Reps','t'],['rest','Rest (s)','n'],['note','Note / zavorra','t'],['restAfter','Pausa dopo blocco (s)','n']],
- interval:[['name','Nome','t'],['wmode','Work a','s'],['work','Work (s)','n'],['reps','Reps (se a reps)','t'],['rest','Rest (s)','n'],['rounds','Giri','n'],['sets','Serie','n'],['setRest','Rec. tra serie (s)','n'],['exercises','Esercizi (separati da virgola)','l'],['restAfter','Pausa dopo blocco (s)','n']],
- seq:[['name','Esercizio','t'],['text','Note coach (riga originale, solo da leggere)','a']],
- timer:[['name','Nome','t'],['dur','Durata (s)','n'],['note','Note','t'],['restAfter','Pausa dopo blocco (s)','n']],
- emom:[['name','Nome','t'],['every','Ogni (s)','n'],['rounds','Giri','n'],['reps','Reps','t'],['exercises','Esercizi (alternati)','l'],['restAfter','Pausa dopo blocco (s)','n']]};
+const F={sets:[['name','Esercizio','t'],['sets','Serie','n'],['reps','Reps','t'],['rest','Rest (s)','n'],['note','Note / zavorra','t'],['restBefore','Rest prima (s)','n'],['restAfter','Rest dopo (s)','n']],
+ interval:[['name','Nome','t'],['wmode','Work a','s'],['work','Work (s)','n'],['reps','Reps (se a reps)','t'],['rest','Rest (s)','n'],['rounds','Giri','n'],['sets','Serie','n'],['setRest','Rec. tra serie (s)','n'],['exercises','Esercizi (separati da virgola)','l'],['restBefore','Rest prima (s)','n'],['restAfter','Rest dopo (s)','n']],
+ seq:[['name','Esercizio','t'],['restBefore','Rest prima (s)','n'],['restAfter','Rest dopo (s)','n'],['text','Note coach (riga originale, solo da leggere)','a']],
+ timer:[['name','Nome','t'],['dur','Durata (s)','n'],['note','Note','t'],['restBefore','Rest prima (s)','n'],['restAfter','Rest dopo (s)','n']],
+ emom:[['name','Nome','t'],['every','Ogni (s)','n'],['rounds','Giri','n'],['reps','Reps','t'],['exercises','Esercizi (alternati)','l'],['restBefore','Rest prima (s)','n'],['restAfter','Rest dopo (s)','n']]};
 function renderEd(){
  $('#edB').innerHTML=edW.blocks.map((b,i)=>`<div class="blk" data-t="${b.type}"><div class="row"><span class="pill">${TN[b.type]}</span><span class="grow"></span>
   <button class="ghost" data-m="${i}" data-d="-1" aria-label="Su">↑</button><button class="ghost" data-m="${i}" data-d="1" aria-label="Giù">↓</button><button class="ghost" data-x="${i}" aria-label="Rimuovi">✕</button></div>
   <div class="g2">${F[b.type].map(([k,l,t])=>`<div${t=='l'||t=='a'||k=='name'?' style="grid-column:1/-1"':''}><label>${l}</label>${t=='a'?`<textarea data-i="${i}" data-k="${k}" data-tp="a" style="min-height:80px">${esc(b[k])}</textarea>`:t=='s'?`<select data-i="${i}" data-k="${k}" data-tp="s"><option value="time"${b[k]=='time'?' selected':''}>Tempo</option><option value="reps"${b[k]=='reps'?' selected':''}>Reps (tasto FATTO)</option></select>`:`<input data-i="${i}" data-k="${k}" data-tp="${t}" ${t=='n'?'type="number" inputmode="numeric"':''} value="${esc(t=='l'?b[k].join(', '):b[k])}">`}</div>`).join('')}</div>${b.type=='seq'?`<label>Passi</label>${stepsHTML(stepsOf(b),i+'.steps',0)}${addBtns(i+'.steps',0)}${b.text?`<button class="ghost sm" data-rp="${i}">↻ Rileggi dalle note (sovrascrive i passi)</button>`:''}`:''}</div>`).join('');
 }
-const stCtl=p=>`<button class="ghost sm" data-sm="${p}" data-d="-1" aria-label="Su">↑</button><button class="ghost sm" data-sm="${p}" data-d="1" aria-label="Giù">↓</button><button class="ghost sm" data-sx="${p}" aria-label="Rimuovi">✕</button>`;
+const insRb=p=>`<button class="ins" data-rb="${p}">+ Rest prima</button>`;
+const stCtl=(p)=>`<button class="ghost sm" data-sm="${p}" data-d="-1" aria-label="Su">↑</button><button class="ghost sm" data-sm="${p}" data-d="1" aria-label="Giù">↓</button><button class="ghost sm" data-sx="${p}" aria-label="Rimuovi">✕</button>`;
 const addBtns=(p,lv)=>`<div class="row adds"><button class="ghost sm" data-sa="${p}" data-nk="set">+ Serie</button><button class="ghost sm" data-sa="${p}" data-nk="rest">+ Rest</button>${lv?'':`<button class="ghost sm" data-sa="${p}" data-nk="grp">+ Ripeti</button><button class="ghost sm" data-sa="${p}" data-nk="emom">+ EMOM</button>`}</div>`;
 function stepsHTML(nodes,path,lv){return nodes.map((nd,i)=>{const p=path+'.'+i;
- if(nd.k=='set')return `<div class="st"><span class="pill pw">Serie</span><input data-sp="${p}" data-f="lbl" value="${esc(nd.lbl)}" placeholder="es. 3 +35kg" aria-label="Serie">${stCtl(p)}</div>`;
+ if(nd.k=='set')return `${insRb(p)}<div class="st"><span class="pill pw">Serie</span><input data-sp="${p}" data-f="lbl" value="${esc(nd.lbl)}" placeholder="es. 3 +35kg" aria-label="Serie">${stCtl(p)}</div>`;
  if(nd.k=='rest')return `<div class="st"><span class="pill pr">Rest</span><input data-sp="${p}" data-f="d" type="number" inputmode="numeric" value="${nd.d}" aria-label="Secondi" style="max-width:90px"><span class="muted">sec</span><span class="grow"></span>${stCtl(p)}</div>`;
- if(nd.k=='emom')return `<div class="st"><span class="pill">EMOM</span><input data-sp="${p}" data-f="n" type="number" inputmode="numeric" value="${nd.n}" style="max-width:64px" aria-label="Minuti"><span class="muted">min</span><input data-sp="${p}" data-f="lbl" value="${esc(nd.lbl)}" aria-label="Cosa">${stCtl(p)}</div>`;
- return `<div class="grp"><div class="st"><span class="pill">Ripeti</span><input data-sp="${p}" data-f="n" type="number" inputmode="numeric" value="${nd.n}" style="max-width:64px" aria-label="Volte">
+ if(nd.k=='emom')return `${insRb(p)}<div class="st"><span class="pill">EMOM</span><input data-sp="${p}" data-f="n" type="number" inputmode="numeric" value="${nd.n}" style="max-width:64px" aria-label="Minuti"><span class="muted">min</span><input data-sp="${p}" data-f="lbl" value="${esc(nd.lbl)}" aria-label="Cosa">${stCtl(p)}</div>`;
+ return `${insRb(p)}<div class="grp"><div class="st"><span class="pill">Ripeti</span><input data-sp="${p}" data-f="n" type="number" inputmode="numeric" value="${nd.n}" style="max-width:64px" aria-label="Volte">
   <select data-sp="${p}" data-f="t" style="max-width:96px"><option${nd.t=='Giro'?' selected':''}>Giro</option><option${nd.t=='Serie'?' selected':''}>Serie</option></select><span class="grow"></span>${stCtl(p)}</div>
   <div class="st"><span class="muted">Rest tra ${nd.t=='Serie'?'serie':'giri'}</span><input data-sp="${p}" data-f="rest" type="number" inputmode="numeric" value="${nd.rest}" style="max-width:90px" aria-label="Rest secondi"><span class="muted">sec</span></div>
   ${stepsHTML(nd.steps,p+'.steps',lv+1)}${addBtns(p+'.steps',lv+1)}</div>`}).join('')}
@@ -270,6 +272,7 @@ $('#edB').addEventListener('input',e=>{const t=e.target;
  if(!t.dataset.k)return;const b=edW.blocks[+t.dataset.i];
  b[t.dataset.k]=t.dataset.tp=='n'?n(t.value):t.dataset.tp=='l'?t.value.split(',').map(s=>s.trim()).filter(Boolean):t.value});
 $('#edB').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.rb){const[a,i]=parP(t.dataset.rb);a.splice(i,0,{k:'rest',d:60,lbl:''});renderEd();const el=$(`#edB [data-sp="${t.dataset.rb}"]`);el&&el.focus();return}
  if(t.dataset.sx){const[a,i]=parP(t.dataset.sx);a.splice(i,1);renderEd();return}
  if(t.dataset.sm){const[a,i]=parP(t.dataset.sm),j=i+ +t.dataset.d;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];renderEd()}return}
  if(t.dataset.sa){const a=getP(t.dataset.sa),k=t.dataset.nk;a.push(k=='set'?{k:'set',lbl:''}:k=='rest'?{k:'rest',d:60,lbl:''}:k=='emom'?{k:'emom',n:3,lbl:''}:{k:'grp',t:'Giro',n:2,rest:120,restLbl:'',steps:[{k:'set',lbl:''}]});renderEd();
