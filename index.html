@@ -397,7 +397,7 @@ async function start(w){const S=segs(w);if(!S.length)return;try{ac()}catch(e){}i
   const a=await ask('Workout lasciato a metà',`Eri a: ${s.lbl}${s.sub?' · '+s.sub:''} (passo ${rk.i+1} di ${S.length}). Vuoi continuare da dove hai lasciato?`,[['Ricomincia','r'],['Continua','c',1]]);
   if(!a)return;if(a=='c')res=rk}
  R={w,S,i:0,end:0,left:0,paused:false,lastBeep:-1,t0:Date.now()-(res?res.el||0:0),pauseAcc:0,pauseAt:0};
- $('#run').classList.remove('hide');try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}lock();
+ $('#run').classList.remove('hide');lock();
  try{history.pushState({run:1},'')}catch(e){}
  enter(res?res.i:0);
  if(res&&res.left!=null&&res.left>0){R.left=res.left;R.end=Date.now()+R.left*1000;R.paused=true;R.pauseAt=Date.now();$('#rPause').textContent='Riprendi';draw()}}
