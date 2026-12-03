@@ -368,7 +368,7 @@ async function start(w){const S=segs(w);if(!S.length)return;beep(1,.01,0);if(W.i
  if(res&&res.left!=null&&res.left>0){R.left=res.left;R.end=Date.now()+R.left*1000;R.paused=true;R.pauseAt=Date.now();$('#rPause').textContent='Riprendi';draw()}}
 function showSeg(){const s=R.S[R.i];const run=$('#run');run.dataset.k=s.k;$('#rLbl').textContent=s.lbl;$('#rSub').textContent=s.sub;$('#rNote').textContent=s.note||'';
  const man=s.d==null;$('#rTime').classList.toggle('hide',man);$('#rDone').classList.toggle('hide',!man);$('#rPause').disabled=man;
- const nx=R.S.slice(R.i+1).find(x=>x.k!='rest');$('#rNext').textContent=nx?(s.k=='rest'?'Dopo il rest: ':'Poi: ')+nx.lbl+(nx.sub?' · '+nx.sub:''):'Ultimo!';
+ const nx=R.S.slice(R.i+1).find(x=>x.k!='rest'),n1=R.S[R.i+1];$('#rNext').textContent=s.k!='rest'&&n1&&n1.k=='rest'?'Rest: '+fmtL(n1.d):nx?(s.k=='rest'?'Dopo il rest: ':'Poi: ')+nx.lbl+(nx.sub?' · '+nx.sub:''):'Ultimo!';
  $('#rPos').textContent=(R.i+1)+'/'+R.S.length;draw()}
 function enter(i){if(!R)return;if(i>=R.S.length){finish();return}R.i=Math.max(0,i);const s=R.S[R.i];
  R.left=s.d||0;R.end=Date.now()+R.left*1000;R.lastBeep=-1;R.paused=false;R.done=false;$('#rPause').textContent='Pausa';
