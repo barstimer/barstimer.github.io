@@ -218,7 +218,7 @@ function segs(w){
   const last=bi==w.blocks.length-1,P=(k,lbl,sub,d,note,ed)=>push(k,lbl,sub,d,note,ed,bi),nm=F(b,'name','Esercizio');
   if(b.restBefore)P('rest','Rest','',b.restBefore,'',[F(b,'restBefore','Rest prima (s)',1)]);
   if(b.type=='seq'){flat(stepsOf(b)).forEach(st=>{
-   if(st.k=='rest')P('rest','Rest',st.lbl||fmtL(st.d),st.d,b.name+(b.text?': '+b.text:''),[F(st.src,st.sk||'d','Rest (s)',1)]);
+   if(st.k=='rest'){if(st.d)P('rest','Rest',st.lbl||fmtL(st.d),st.d,b.name+(b.text?': '+b.text:''),[F(st.src,st.sk||'d','Rest (s)',1)])}
    else if(st.k=='emom'){for(let i=1;i<=st.n;i++)P('work',b.name,`EMOM ${i}/${st.n} · ${st.lbl}`,60,b.text,[nm,F(st.src,'lbl','Cosa fare'),F(st.src,'n','Minuti',1)])}
    else P('man',b.name,[st.lbl,st.tag].filter(Boolean).join(' · '),null,b.text,[nm,F(st.src,'lbl','Serie')])})}
   else if(b.type=='sets'){for(let i=1;i<=b.sets;i++){P('man',b.name||'Esercizio',`Serie ${i}/${b.sets}`+(b.reps?` · ${b.reps} reps`:'')+(b.note?` · ${b.note}`:''),null,'',[nm,F(b,'reps','Reps'),F(b,'note','Note / zavorra')]);
@@ -330,7 +330,7 @@ $('#edB').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)
   const ins=$$('#edB [data-sp^="'+t.dataset.sa+'."]');ins.length&&ins[ins.length-1].focus();return}
  if(t.dataset.z){edW.blocks[+t.dataset.z][t.dataset.zk]=0;renderEd();return}
  if(t.dataset.za){edW.blocks[+t.dataset.za][t.dataset.zk]=t.dataset.zk=='restAfter'?120:60;renderEd();const el=$(`#edB [data-i="${t.dataset.za}"][data-k="${t.dataset.zk}"]`);el&&el.focus();return}
- if(t.dataset.rp){const b=edW.blocks[+t.dataset.rp];b.steps=seqTree(b.text);renderEd();return}
+ if(t.dataset.rp){const b=edW.blocks[+t.dataset.rp];b.steps=seqTop(b.text);renderEd();return}
  if(t.dataset.x){edW.blocks.splice(+t.dataset.x,1);renderEd()}
  if(t.dataset.m){const i=+t.dataset.m,j=i+ +t.dataset.d;if(j>=0&&j<edW.blocks.length){[edW.blocks[i],edW.blocks[j]]=[edW.blocks[j],edW.blocks[i]];renderEd()}}});
 $('#edAdd').onclick=()=>{edW.blocks.push(norm({blocks:[{type:$('#edT').value}]}).blocks[0]);renderEd()};
@@ -523,7 +523,7 @@ const TU=`\\d+(?:[.,]\\d+)?\\s*(?:['’′]\\s*(?:\\d+\\s*["”″]?)?|["”″]
 const RREST=new RegExp(`((?:${TU}\\s*\\/\\s*)*${TU})\\s*(?:rest|rec(?:upero)?)\\b|\\b(?:rest|rec(?:upero)?)\\s*:?\\s*((?:${TU}\\s*\\/\\s*)*${TU})`,'i');
 function parseDur(str){const parts=str.split('/').map(x=>x.trim()),last=parts[parts.length-1];
  const m=parts[0].match(/(\d+)(?:[.,]\d+)?\s*(['’′])?\s*(\d+)?\s*(["”″]|'')?/);if(!m)return 0;
- if(m[2])return +m[1]*60+(+m[3]||0);if(m[4])return +m[1];return /['’′]/.test(last)&&!/["”″]\s*$/.test(last.replace(/['’′]\s*\d+\s*["”″]/,''))?+m[1]*60:+m[1]}
+ if(m[2])return +m[1]*60+(+m[3]||0);if(m[4])return +m[1];if(!/['’′"”″]/.test(str))return +m[1]<=10?+m[1]*60:+m[1];return /['’′]/.test(last)&&!/["”″]\s*$/.test(last.replace(/['’′]\s*\d+\s*["”″]/,''))?+m[1]*60:+m[1]}
 const restStep=rr=>{const t=(rr[1]||rr[2]).trim();return{k:'rest',d:parseDur(t),lbl:t.replace(/\s+/g,'')}};
 function splitTop(s){const o=[];let d=0,c='';for(const ch of s){if(ch=='(')d++;if(ch==')')d=Math.max(0,d-1);if(ch==';'&&!d){o.push(c);c=''}else c+=ch}o.push(c);return o}
 const cl=s=>s.replace(/\s+/g,' ').replace(/^[\s,.;:\-–]+|[\s,.;:+\-–]+$/g,'').replace(/^\+\s*$/,'').trim();
@@ -535,9 +535,10 @@ function atom(tok){
  let m=tok.match(/\bemom\s*(\d+)\s*(?:['’′]|min\b)?/i);
  if(m)return[{k:'emom',n:+m[1],lbl:cl(tok.replace(m[0],' '))}];
  const NXG=/(?:^|[\s+])(\d+)\s*[x×]\s*(\d+(?:\s*[\/-]\s*\d+)?|max)\b/gi;
- {const rr0=tok.match(RREST);const head=cutNote(rr0?tok.replace(rr0[0],' '):tok);const all=[...head.matchAll(NXG)];
+ {const head=cutNote(tok);const all=[...head.matchAll(NXG)];
   if(all.length>1){const idx=all.map(a=>a.index);const pieces=idx.map((ix,i)=>head.slice(ix,idx[i+1]));pieces[0]=head.slice(0,idx[1]);
-   const o=[];pieces.forEach((pc,i)=>{if(i&&rr0)o.push(restStep(rr0));o.push(...atom(pc.replace(/^\s*\+(?=\s*\d+\s*[x×])/,'')+(rr0?' '+rr0[0]:'')))});return o}}
+   const o=[];let lr=null;pieces.forEach((pc,i)=>{const own=pc.match(RREST);if(i&&(lr||own))o.push(restStep(lr||own));if(own)lr=own;
+    o.push(...atom(pc.replace(/^\s*\+(?=\s*\d+\s*[x×])/,'')+(!own&&lr?' '+lr[0]:'')))});return o}}
  const nx=tok.match(/(?:^|\s)(\d+)\s*[x×]\s*(\d+(?:\s*[\/-]\s*\d+)?|max)\b/i),pyr=tok.match(/^\s*(\d+(?:\s*-\s*\d+)+)(?![\d\/])/);
  if(nx||pyr){const rr=tok.match(RREST),rest=rr?parseDur(rr[1]||rr[2]):0;
   let txt=tok;if(rr)txt=txt.replace(rr[0],' ');txt=cl(cutNote(txt.replace((nx||pyr)[0],' ')));
@@ -547,14 +548,24 @@ function atom(tok){
   return out}
  const out=[];let s=tok,rr;
  while((rr=s.match(RREST))){const pre=s.slice(0,rr.index);out.push(...unmarked(pre),restStep(rr));s=s.slice(rr.index+rr[0].length)}
- out.push(...unmarked(s));return out}
-function rep(inner,R,tail){const rr=tail&&tail.match(RREST),rs=rr?restStep(rr):null;
- return[{k:'grp',t:'Giro',n:R,rest:rs?rs.d:0,restLbl:rs?rs.lbl:'',steps:inner}]}
+ out.push(...unmarked(s));
+ const LD=/^\+?\s*\d+(?:[.,]\d+)?\s*kg$/i,ld=out.filter(x=>x.k=='set'&&LD.test(x.lbl.replace(/[()]/g,'').trim()));
+ if(ld.length&&out.some(x=>x.k=='set'&&!ld.includes(x))){const L=ld.map(x=>x.lbl.replace(/[()]/g,'').trim()).join(' ');
+  for(let i=out.length-1;i>=0;i--){if(ld.includes(out[i])){out.splice(i,1);if(out[i-1]&&out[i-1].k=='rest'&&(!out[i]||out[i].k=='rest'))out.splice(i-1,1)}}
+  out.forEach(x=>{if(x.k=='set')x.lbl=x.lbl+' '+L})}
+ out.forEach(x=>{if(x.k=='set')x.lbl=x.lbl.replace(/[()]/g,' ').replace(/\s+/g,' ').trim()});
+ return out}
+function rep(inner,R,tail){tail=tail||'';const rr=tail.match(RREST),rs=rr?restStep(rr):null;
+ const rem=cl(cutNote(rr?tail.slice(rr.index+rr[0].length):tail));const extra=rem&&(useful(rem)||RREST.test(rem))?seqTree(rem):[];
+ return[{k:'grp',t:'Giro',n:R,rest:rs?rs.d:0,restLbl:rs?rs.lbl:'',steps:inner},...extra]}
+/* rest automatico 120s tra due esercizi di fila (non dentro giri/circuiti, non con EMOM); rest 0 = nessun rest voluto */
+function autoRest(st){const o=[];st.forEach(x=>{const p=o[o.length-1];if(p&&p.k!='rest'&&x.k!='rest'&&p.k!='emom'&&x.k!='emom')o.push({k:'rest',d:120,lbl:''});o.push(x)});return o}
+const seqTop=body=>autoRest(seqTree(body));
 function flat(nodes){const out=[];for(const nd of nodes||[]){
  if(nd.k=='grp'){const N=Math.max(1,nd.n|0);for(let r=1;r<=N;r++){flat(nd.steps).forEach(st=>out.push({...st,tag:[st.tag,N>1?`${nd.t||'Giro'} ${r}/${N}`:''].filter(Boolean).join(' · ')}));if(r<N&&nd.rest)out.push({k:'rest',d:nd.rest,lbl:nd.restLbl||'',src:nd,sk:'rest'})}}
  else out.push({...nd,src:nd})}return out}
 const seqSteps=body=>flat(seqTree(body));
-const stepsOf=b=>{if(!Array.isArray(b.steps))b.steps=seqTree(b.text||'');return b.steps};
+const stepsOf=b=>{if(!Array.isArray(b.steps))b.steps=seqTop(b.text||'');return b.steps};
 function seqTree(body){const out=[];
  for(let tok of splitTop(body)){tok=tok.trim();if(!tok)continue;let g;
   if((g=tok.match(/^([^()]*)\(([\s\S]*)\)\s*x?\s*(\d+)(?:\s*\/\s*\d+)?\s*giri?\b([\s\S]*)$/i))){out.push(...seqTree(g[1]),...rep(seqTree(g[2]),+g[3],g[4]));continue}
@@ -572,7 +583,7 @@ function seqLine(L){
  const op=(body.match(/\(/g)||[]).length,clp=(body.match(/\)/g)||[]).length;if(clp>op)body='('.repeat(clp-op)+body;
  const st=seqSteps(body);
  if(!name)name=st.length==1&&st[0].k=='rest'?'Rest':cl(L.split(/[;(]/)[0]).slice(0,40);
- return{type:'seq',name:cl(name),text:cl(body),steps:seqTree(body)}}
+ return{type:'seq',name:cl(name),text:cl(body),steps:seqTop(body)}}
 const isOld=L=>!/;|\(|\bgiri?\b|\brest\b/i.test(L)&&(/tabata/i.test(L)||/\d+\s*["”″s]?\s*\/\s*\d+\s*["”″s]?\s*[x×*]\s*\d+/i.test(L)||/\d+\s*[x×*]\s*\d+\s*(?:"|”|''|s\b|sec)/i.test(L)||/^[^\d]+\d+\s*(?:['’′]\s*\d*\s*["”″]?|["”″]|min|sec|s)\s*$/i.test(L)||/^emom\s*\d+\s+[a-z]/i.test(L));
 const isSeq=L=>!isOld(L);
 
