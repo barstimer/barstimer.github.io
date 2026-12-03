@@ -556,7 +556,9 @@ function atom(tok){
   out.forEach(x=>{if(x.k=='set')x.lbl=x.lbl+' '+L})}
  out.forEach(x=>{if(x.k=='set')x.lbl=x.lbl.replace(/[()]/g,' ').replace(/\s+/g,' ').trim()});
  return out}
-function rep(inner,R,tail){tail=tail||'';const rr=tail.match(RREST),rs=rr?restStep(rr):null;
+function rep(inner,R,tail){tail=tail||'';
+ {const rs=inner.filter(x=>x.k=='rest'),nr=inner.filter(x=>x.k!='rest');
+  if(rs.length==1&&inner[inner.length-1]===rs[0]&&nr.length>=2&&nr.every(x=>x.k=='set')){const o=[];nr.forEach((x,i)=>{if(i)o.push({...rs[0]});o.push(x)});inner=o}}const rr=tail.match(RREST),rs=rr?restStep(rr):null;
  const rem=cl(cutNote(rr?tail.slice(rr.index+rr[0].length):tail));const extra=rem&&(useful(rem)||RREST.test(rem))?seqTree(rem):[];
  return[{k:'grp',t:'Giro',n:R,rest:rs?rs.d:0,restLbl:rs?rs.lbl:'',steps:inner},...extra]}
 /* rest automatico 120s tra due esercizi di fila (non dentro giri/circuiti, non con EMOM); rest 0 = nessun rest voluto */
