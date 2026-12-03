@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <meta name="theme-color" content="#111214">
 <meta name="description" content="Timer per calisthenics: tabata, intervalli, serie a reps e schede del coach.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -105,7 +105,8 @@ nav button[aria-current=true]{color:var(--acc)}
 .se{background:#1d1e22;border:0;color:#c9cbd0;min-width:48px;border-radius:10px}
 dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(560px,94vw);padding:0}
 dialog::backdrop{background:rgba(0,0,0,.55)}
-.dlg{padding:16px;max-height:86vh;overflow:auto}
+.dlg{padding:16px;max-height:calc(var(--vvh,100dvh) - 32px);overflow:auto}
+#le,#ed,#cp{margin:max(12px,env(safe-area-inset-top)) auto auto}
 @media (prefers-reduced-motion:reduce){#run{transition:none}}
 </style>
 </head>
@@ -653,5 +654,7 @@ renderList();let tb='list';try{tb=localStorage.getItem(KEY+'.tab')||'list'}catch
 }
 </script>
 <script>if('serviceWorker'in navigator&&location.protocol=='https:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}</script>
+<script>{const vv=window.visualViewport;const setH=()=>document.documentElement.style.setProperty('--vvh',(vv?vv.height:innerHeight)+'px');setH();vv&&vv.addEventListener('resize',setH);
+document.addEventListener('focusin',e=>{const t=e.target;if(t.closest&&t.closest('dialog')&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))setTimeout(()=>t.scrollIntoView({block:'center',behavior:'smooth'}),300)})}</script>
 </body>
 </html>
