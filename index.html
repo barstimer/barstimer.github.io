@@ -519,11 +519,11 @@ function parseJ(t){t=String(t).trim().replace(/^```(json)?/i,'').replace(/```$/,
  const s=(a>=0&&(o<0||a<o))?t.slice(a,t.lastIndexOf(']')+1):t.slice(o,t.lastIndexOf('}')+1);let j=JSON.parse(s);if(!Array.isArray(j))j=[j];if(!j.length||!j.every(w=>Array.isArray(w.blocks)))throw 0;return j}
 /* parser locale, senza IA */
 /* ---------- parser righe complesse (seq) ---------- */
-const TU=`\\d+(?:[.,]\\d+)?\\s*(?:['’′]\\s*(?:\\d+\\s*["”″]?)?|["”″]|'')?`;
+const TU=`\\d+(?:[.,]\\d+)?\\s*(?:['’′]\\s*(?:\\d+\\s*["”″]?)?|["”″]|''|(?:sec(?:ondi)?|s|min(?:uti)?)\\b)?`;
 const RREST=new RegExp(`((?:${TU}\\s*\\/\\s*)*${TU})\\s*(?:rest|rec(?:upero)?)\\b|\\b(?:rest|rec(?:upero)?)\\s*:?\\s*((?:${TU}\\s*\\/\\s*)*${TU})`,'i');
 function parseDur(str){const parts=str.split('/').map(x=>x.trim()),last=parts[parts.length-1];
  const m=parts[0].match(/(\d+)(?:[.,]\d+)?\s*(['’′])?\s*(\d+)?\s*(["”″]|'')?/);if(!m)return 0;
- if(m[2])return +m[1]*60+(+m[3]||0);if(m[4])return +m[1];if(!/['’′"”″]/.test(str))return +m[1]<=10?+m[1]*60:+m[1];return /['’′]/.test(last)&&!/["”″]\s*$/.test(last.replace(/['’′]\s*\d+\s*["”″]/,''))?+m[1]*60:+m[1]}
+ if(m[2])return +m[1]*60+(+m[3]||0);if(m[4])return +m[1];if(/\d\s*min/i.test(str))return +m[1]*60;if(/\d\s*s(ec)?/i.test(str))return +m[1];if(!/['’′"”″]/.test(str))return +m[1]<=10?+m[1]*60:+m[1];return /['’′]/.test(last)&&!/["”″]\s*$/.test(last.replace(/['’′]\s*\d+\s*["”″]/,''))?+m[1]*60:+m[1]}
 const restStep=rr=>{const t=(rr[1]||rr[2]).trim();return{k:'rest',d:parseDur(t),lbl:t.replace(/\s+/g,'')}};
 function splitTop(s){const o=[];let d=0,c='';for(const ch of s){if(ch=='(')d++;if(ch==')')d=Math.max(0,d-1);if(ch==';'&&!d){o.push(c);c=''}else c+=ch}o.push(c);return o}
 const cl=s=>s.replace(/\s+/g,' ').replace(/^[\s,.;:\-–]+|[\s,.;:+\-–]+$/g,'').replace(/^\+\s*$/,'').trim();
@@ -539,10 +539,10 @@ function atom(tok){
   if(all.length>1){const idx=all.map(a=>a.index);const pieces=idx.map((ix,i)=>head.slice(ix,idx[i+1]));pieces[0]=head.slice(0,idx[1]);
    const o=[];let lr=null;pieces.forEach((pc,i)=>{const own=pc.match(RREST);if(i&&(lr||own))o.push(restStep(lr||own));if(own)lr=own;
     o.push(...atom(pc.replace(/^\s*\+(?=\s*\d+\s*[x×])/,'')+(!own&&lr?' '+lr[0]:'')))});return o}}
- const nx=tok.match(/(?:^|\s)(\d+)\s*[x×]\s*(\d+(?:\s*[\/-]\s*\d+)?|max)\b/i),pyr=tok.match(/^\s*(\d+(?:\s*-\s*\d+)+)(?![\d\/])/);
+ const nx=tok.match(/(?:^|\s)(\d+)\s*[x×]\s*(\d+(?:\s*[\/-]\s*\d+)?|max)\b/i),pyr=tok.match(/^\s*(\d+(?:\s*-\s*\d+)+)(?![\d\/])/)||tok.match(/^\s*(\d+(?:\s*\/\s*\d+){2,})(?![\d\/])/);
  if(nx||pyr){const rr=tok.match(RREST),rest=rr?parseDur(rr[1]||rr[2]):0;
   let txt=tok;if(rr)txt=txt.replace(rr[0],' ');txt=cl(cutNote(txt.replace((nx||pyr)[0],' ')));
-  const reps=nx?Array(+nx[1]).fill(nx[2].replace(/\s/g,'')):pyr[1].split('-').map(x=>x.trim());const N=reps.length,out=[];
+  const reps=nx?Array(+nx[1]).fill(nx[2].replace(/\s/g,'')):pyr[1].split(/[-\/]/).map(x=>x.trim());const N=reps.length,out=[];
   if(nx&&N>1)return[{k:'grp',t:'Serie',n:N,rest,restLbl:rr?(rr[1]||rr[2]).replace(/\s+/g,''):'',steps:[{k:'set',lbl:(reps[0]+' '+txt).trim()}]}];
   reps.forEach((r,i)=>{out.push({k:'set',lbl:(r+' '+txt).trim(),tag:N>1?`Serie ${i+1}/${N}`:''});if(rest&&i<N-1)out.push({k:'rest',d:rest,lbl:(rr[1]||rr[2]).replace(/\s+/g,'')})});
   return out}
