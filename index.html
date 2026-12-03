@@ -559,8 +559,12 @@ function atom(tok){
 function rep(inner,R,tail){tail=tail||'';
  {const rs=inner.filter(x=>x.k=='rest'),nr=inner.filter(x=>x.k!='rest');
   if(rs.length==1&&inner[inner.length-1]===rs[0]&&nr.length>=2&&nr.every(x=>x.k=='set')){const o=[];nr.forEach((x,i)=>{if(i)o.push({...rs[0]});o.push(x)});inner=o}}const rr=tail.match(RREST),rs=rr?restStep(rr):null;
- const rem=cl(cutNote(rr?tail.slice(rr.index+rr[0].length):tail));const extra=rem&&(useful(rem)||RREST.test(rem))?seqTree(rem):[];
- return[{k:'grp',t:'Giro',n:R,rest:rs?rs.d:0,restLbl:rs?rs.lbl:'',steps:inner},...extra]}
+ let rem=cl(cutNote(rr?tail.slice(rr.index+rr[0].length):tail));
+ /* carico scritto dopo i giri ("x2 giri +30kg") = vale per tutte le serie del giro */
+ const lm=rem.match(/^\+?\s*\d+(?:[.,]\d+)?\s*kg\b/i);if(lm){const L=lm[0].replace(/\s+/g,'');const addL=a=>a.forEach(x=>{if(x.k=='set')x.lbl+=' '+L;else if(x.steps)addL(x.steps)});addL(inner);rem=cl(rem.slice(lm[0].length))}
+ const extra=rem&&(useful(rem)||RREST.test(rem))?seqTree(rem):[];
+ /* nessun rest scritto tra i giri → 120 s */
+ return[{k:'grp',t:'Giro',n:R,rest:rs?rs.d:(R>1?120:0),restLbl:rs?rs.lbl:'',steps:inner},...extra]}
 /* rest automatico 120s tra due esercizi di fila (non dentro giri/circuiti, non con EMOM); rest 0 = nessun rest voluto */
 function autoRest(st){const o=[];st.forEach(x=>{const p=o[o.length-1];if(p&&p.k!='rest'&&x.k!='rest'&&p.k!='emom'&&x.k!='emom')o.push({k:'rest',d:120,lbl:''});o.push(x)});return o}
 const seqTop=body=>autoRest(seqTree(body));
