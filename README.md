@@ -1,5 +1,7 @@
 # Bars Timer
 
+© 2026 Bars Timer — Tutti i diritti riservati. Vedi [LICENSE](LICENSE): il codice è visibile ma **non** può essere copiato, modificato o riusato senza permesso scritto.
+
 Timer per **calisthenics** e streetlifting, da usare in palestra o al parco.
 App web installabile (PWA): funziona su Android e iPhone, anche senza internet.
 
@@ -33,3 +35,7 @@ I workout sono salvati solo sul telefono (nel browser/app dove li crei).
 
 ## Pubblicazione
 Repository `barstimer/barstimer.github.io` → Settings → Pages → *Deploy from a branch* → `main` / `(root)`.
+
+
+## Diritti
+© 2026 Bars Timer. Tutti i diritti riservati. Nessuna licenza d'uso del codice, del nome o del logo è concessa. Vedi [LICENSE](LICENSE).
