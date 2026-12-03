@@ -43,7 +43,7 @@ textarea{min-height:140px;resize:vertical}
 label{display:block;font-size:13px;color:var(--mute);margin:6px 0 2px}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{border:0;border-radius:0;background:none;color:var(--mute);min-height:60px;font-size:15px;padding:0 4px}
 nav button[aria-current=true]{color:var(--acc)}
 .wk{display:flex;gap:10px;align-items:center}
@@ -110,6 +110,7 @@ nav button[aria-current=true]{color:var(--acc)}
 .sw input:checked{background:var(--acc)}.sw input:checked::after{left:25px}
 input[type=range]{padding:0;min-height:44px;accent-color:var(--acc);background:none;border:0}
 .sev{display:grid;grid-template-columns:minmax(0,1fr) 140px 48px;gap:8px;align-items:center;margin-top:10px}.sev select{min-height:44px}
+.hd{display:flex;align-items:center;gap:6px}.gear{min-width:44px;padding:0;color:var(--mute)}.gear.on{color:var(--acc)}
 dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(560px,94vw);padding:0}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg{padding:16px;max-height:calc(var(--vvh,100dvh) - 32px);overflow:auto}
@@ -118,7 +119,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 </style>
 </head>
 <body>
-<header><h1 id="ttl">Workout</h1><span class="muted" id="wlInfo"></span></header>
+<header><h1 id="ttl">Workout</h1><span class="hd"><span class="muted" id="wlInfo"></span><button class="ghost gear" id="gear" aria-label="Impostazioni"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></span></header>
 
 <main>
  <section id="v-list">
@@ -160,7 +161,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
  </section>
 </main>
 
-<nav><button data-v="list" aria-current="true">Workout</button><button data-v="quick">Timer</button><button data-v="imp">Importa</button><button data-v="set">Impostazioni</button></nav>
+<nav><button data-v="list" aria-current="true">Workout</button><button data-v="quick">Timer</button><button data-v="imp">Importa</button></nav>
 
 <dialog id="ed"><div class="dlg">
  <h2 id="edH">Workout</h2>
@@ -692,9 +693,10 @@ $('#impAI').onclick=async()=>{const txt=$('#impTxt').value.trim(),f=$('#impImg')
  sRender()}
 /* ---------- nav ---------- */
 const TT={list:'Workout',quick:'Timer',imp:'Importa',set:'Impostazioni'};
-function show(vw){$$('main>section').forEach(s=>s.classList.toggle('hide',s.id!='v-'+vw));$$('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v==vw));$('#ttl').textContent=TT[vw];$('#wlInfo').classList.toggle('hide',vw!='list');
+function show(vw){$$('main>section').forEach(s=>s.classList.toggle('hide',s.id!='v-'+vw));$$('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v==vw));$('#ttl').textContent=TT[vw];$('#wlInfo').classList.toggle('hide',vw!='list');$('#gear').classList.toggle('on',vw=='set');
  try{localStorage.setItem(KEY+'.tab',vw)}catch(e){}}
 $$('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('#gear').onclick=()=>show('set');
 renderList();let tb='list';try{tb=localStorage.getItem(KEY+'.tab')||'list'}catch(e){}show(TT[tb]?tb:'list');
 }
 </script>
