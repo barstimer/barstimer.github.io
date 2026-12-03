@@ -10,6 +10,10 @@ App web installabile (PWA): funziona su Android e iPhone, anche senza internet.
 - **Workout salvati**: crea, modifica, duplica, riordina, elimina.
 - **Importa scheda**: incolli la scheda del coach (testo o .txt) e la trasforma in workout.
   Capisce: `GIORNO A:`, `3x5 2'rest`, `(3 +35kg; 45"rest; 3/4 +30kg) x3 giri 2'rest`, `emom 3'`, piramidi `11-9-7-5`, zavorre, rest tipo `2'30"/2'rest`.
+- **Durante l'allenamento**: ☰ Scheda per vedere tutti i passi e saltare a uno qualsiasi; ✎ per cambiare testo e tempi al volo (salvati nel workout).
+- **Riprendi**: se esci a metà, al ritorno chiede se continuare da dove eri.
+- **Rest tra esercizi**: 120 s di default, modificabile per ogni esercizio (anche rest prima).
+- **Copia testo**: esporta la scheda aggiornata (es. pesi cambiati) in testo, da salvare fuori o reimportare.
 - **Allenamento a schermo intero**: verde preparazione, rosso work, blu rest; beep 3-2-1; tasto FATTO per le serie a reps; schermo sempre acceso.
 
 ## Installare sul telefono
