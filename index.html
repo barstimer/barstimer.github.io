@@ -199,9 +199,14 @@ function norm(w){
   return {type:t,name:String(x.name||''),sets:n(x.sets,1)||1,reps:String(x.reps??''),rest:n(x.rest,t=='interval'?10:60),note:String(x.note||''),
    work:n(x.work,20),rounds:n(x.rounds,8)||1,setRest:n(x.setRest,0),exercises:Array.isArray(x.exercises)?x.exercises.map(String).filter(Boolean):[],
    dur:n(x.dur,60),every:n(x.every,60)||60,restAfter:x.restAfter==null||x.restAfter===''?120:n(x.restAfter,0),restBefore:n(x.restBefore,0),restName:String(x.restName||''),text:String(x.text||''),steps:Array.isArray(x.steps)?x.steps:null,wmode:x.wmode=='reps'?'reps':'time'}});
- return {id:w.id||uid(),name:String(w.name||'Workout'),prep:n(w.prep,10),blocks:b,ra:1,last:Number(w.last)||0};
+ return {id:w.id||uid(),name:String(w.name||'Workout'),prep:n(w.prep,10),blocks:b,ra:1,ra2:1,last:Number(w.last)||0};
 }
 W.forEach(w=>{if(w&&!w.ra)(w.blocks||[]).forEach(b=>{if(!b.restAfter)b.restAfter=120})});
+W.forEach(w=>{if(!w||w.ra2||!Array.isArray(w.blocks))return;w.ra2=1;const nb=[];
+ w.blocks.forEach(b=>{const st=b.type=='seq'&&Array.isArray(b.steps)?b.steps:null;
+  if(st&&st.length&&st.every(x=>x.k=='rest')&&nb.length){nb[nb.length-1].restAfter=Math.max(...st.map(x=>x.d||0));return}
+  if(st&&st.length>1&&st[st.length-1].k=='rest'){b.restAfter=Math.max(st[st.length-1].d||0,0);st.pop()}
+  nb.push(b)});w.blocks=nb});
 W=W.map(norm);
 
 /* ---------- segments ---------- */
@@ -227,6 +232,7 @@ function segs(w){
   else if(b.type=='emom'){for(let r=1;r<=b.rounds;r++){const ex=b.exercises.length?b.exercises[(r-1)%b.exercises.length]:(b.name||'EMOM');P('work',ex,`EMOM ${r}/${b.rounds}`+(b.reps?` · ${b.reps} reps`:''),b.every,'',[nm,F(b,'every','Ogni (s)',1),F(b,'reps','Reps')])}}
   if(b.restAfter&&!last)P('rest','Rest','Cambio esercizio',b.restAfter,'',[F(b,'restAfter','Rest dopo l\'esercizio (s)',1)]);
  });
+ for(let j=S.length-1;j>0;j--){if(S[j].k=='rest'&&S[j-1].k=='rest'){if((S[j-1].d||0)>(S[j].d||0))S.splice(j,1);else S.splice(j-1,1)}}
  return S;
 }
 const totSec=w=>segs(w).reduce((a,s)=>a+(s.d||0),0);
@@ -270,7 +276,7 @@ $('#wlist').addEventListener('click',e=>{const t=e.target.closest('button');if(!
  if(d.dup){const c=norm(JSON.parse(JSON.stringify(W[+d.dup])));c.id=uid();c.name+=' (copia)';W.splice(+d.dup+1,0,c);save();renderList()}
  if(d.up&&+d.up>0){const i=+d.up;[W[i-1],W[i]]=[W[i],W[i-1]];save();renderList()}
  if(d.dn!=null&&+d.dn<W.length-1){const i=+d.dn;[W[i+1],W[i]]=[W[i],W[i+1]];save();renderList()}
- if(t.id=='resX'){if(armed(t)){clearRun();renderList()}return}
+ if(t.id=='resX'){ask('Workout in sospeso','Vuoi eliminare il workout lasciato a metà? Al prossimo avvio ripartirà dall\'inizio.',[['Annulla',null],['Elimina','y',1]]).then(a=>{if(a){clearRun();renderList()}});return}
 });
 
 /* ---------- editor ---------- */
