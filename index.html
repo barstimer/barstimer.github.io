@@ -130,7 +130,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
  <section id="v-imp" class="hide">
   <div class="card"><h2>Importa scheda</h2>
    <p class="muted" style="margin-top:0">Incolla il testo della scheda, oppure carica un file .txt. Riconoscimento offline, senza IA: una riga per esercizio.</p>
-   <textarea id="impTxt" placeholder="Giorno A – Pull:&#10;Pull-up 5x5 rec 2'&#10;Australian pull-up 3x10 rec 90&quot;&#10;Dead hang 3x30&quot; rec 60&quot;&#10;Giorno B – Push:&#10;Dip 4x8 +10kg rec 90&quot;&#10;Push-up 3xmax&#10;L-sit 3x15&quot; rec 60&quot;&#10;Tabata mountain climber&#10;EMOM 10 muscle up 2 reps"></textarea>
+   <textarea id="impTxt" placeholder="Giorno A:&#10;Pull up 5x5 rec 2'&#10;Dip 4x8 +10kg rest 45&quot;&#10;ecc..."></textarea>
    <label for="impFile">File di testo (facoltativo)</label><input id="impFile" type="file" accept=".txt,.csv,text/*">
    <div class="row" style="margin-top:10px"><button class="pri grow" id="impGo">Riconosci scheda</button></div>
    <p id="impMsg" class="muted"></p>
@@ -513,8 +513,9 @@ let pend=null;
 function preview(list){pend=list.map(norm);$('#pvOk').classList.remove('hide');$('#pvE').classList.remove('hide');$('#pvX').textContent='Scarta';$('#pvH').textContent=pend.length>1?pend.length+' workout trovati':pend[0].name;
  $('#pvB').innerHTML=pend.map(w=>`<h3 style="margin:10px 0 0">${esc(w.name)}</h3>`+w.blocks.map(blkHTML).join('')).join('');$('#pv').showModal()}
 $('#pvX').onclick=()=>{pend=null;$('#pv').close()};
-$('#pvOk').onclick=()=>{W.unshift(...pend);save();renderList();$('#pv').close();show('list')};
-$('#pvE').onclick=()=>{W.unshift(...pend);save();renderList();$('#pv').close();show('list');openEd(0)};
+const clearImp=()=>{$('#impTxt').value='';try{$('#impFile').value='';$('#impImg').value=''}catch(e){}$('#impMsg').textContent=''};
+$('#pvOk').onclick=()=>{W.unshift(...pend);save();clearImp();renderList();$('#pv').close();show('list')};
+$('#pvE').onclick=()=>{W.unshift(...pend);save();clearImp();renderList();$('#pv').close();show('list');openEd(0)};
 function parseJ(t){t=String(t).trim().replace(/^```(json)?/i,'').replace(/```$/,'').trim();const a=t.indexOf('['),o=t.indexOf('{');
  const s=(a>=0&&(o<0||a<o))?t.slice(a,t.lastIndexOf(']')+1):t.slice(o,t.lastIndexOf('}')+1);let j=JSON.parse(s);if(!Array.isArray(j))j=[j];if(!j.length||!j.every(w=>Array.isArray(w.blocks)))throw 0;return j}
 /* parser locale, senza IA */
