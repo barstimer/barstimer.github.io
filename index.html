@@ -43,8 +43,8 @@ textarea{min-height:140px;resize:vertical}
 label{display:block;font-size:13px;color:var(--mute);margin:6px 0 2px}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;border-radius:0;background:none;color:var(--mute);min-height:60px}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;background:none;color:var(--mute);min-height:60px;font-size:15px;padding:0 4px}
 nav button[aria-current=true]{color:var(--acc)}
 .wk{display:flex;gap:10px;align-items:center}
 .wk .t{font:700 20px "Barlow Condensed",sans-serif}
@@ -104,6 +104,12 @@ nav button[aria-current=true]{color:var(--acc)}
 .sj .s1{font-weight:600}.sj .s2{grid-column:2;font-size:13px;color:#9a9ca3}.sj .sd{grid-row:1/3;grid-column:3;font-variant-numeric:tabular-nums;color:#c9cbd0}
 .sr.cur .sj{outline:2px solid #ffd23f;background:#2a2b30}
 .se{background:#1d1e22;border:0;color:#c9cbd0;min-width:48px;border-radius:10px}
+.sw{display:flex!important;align-items:center;gap:12px;font-size:17px!important;color:var(--ink)!important;margin:4px 0 10px!important;cursor:pointer}
+.sw input{appearance:none;width:52px;height:30px;min-height:0;border-radius:99px;background:var(--line);position:relative;padding:0;border:0;flex:none;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw input:checked{background:var(--acc)}.sw input:checked::after{left:25px}
+input[type=range]{padding:0;min-height:44px;accent-color:var(--acc);background:none;border:0}
+.sev{display:grid;grid-template-columns:minmax(0,1fr) 140px 48px;gap:8px;align-items:center;margin-top:10px}.sev select{min-height:44px}
 dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(560px,94vw);padding:0}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg{padding:16px;max-height:calc(var(--vvh,100dvh) - 32px);overflow:auto}
@@ -142,9 +148,19 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <p id="aiMsg" class="muted"></p></details>
   </div>
  </section>
+ <section id="v-set" class="hide">
+  <div class="card"><h2>Suoni</h2>
+   <label class="sw"><input type="checkbox" id="sOn"><span>Suoni attivi</span></label>
+   <label for="sVol">Volume <b id="sVolV"></b></label>
+   <div class="row"><span class="muted">0</span><input type="range" id="sVol" min="0" max="150" step="5" class="grow"><span class="muted">150</span></div>
+   <p class="muted" style="margin:4px 0 0">Oltre 100% il suono viene spinto più forte. Conta anche il volume multimediale del telefono.</p>
+   <div id="sEv"></div>
+   <button class="ghost" id="sReset" style="margin-top:6px">Ripristina suoni predefiniti</button>
+  </div>
+ </section>
 </main>
 
-<nav><button data-v="list" aria-current="true">Workout</button><button data-v="quick">Timer</button><button data-v="imp">Importa</button></nav>
+<nav><button data-v="list" aria-current="true">Workout</button><button data-v="quick">Timer</button><button data-v="imp">Importa</button><button data-v="set">Impostazioni</button></nav>
 
 <dialog id="ed"><div class="dlg">
  <h2 id="edH">Workout</h2>
@@ -344,11 +360,27 @@ let delArm=0;$('#edDel').onclick=()=>{if(Date.now()-delArm>3000){delArm=Date.now
 $('#newW').onclick=()=>openEd(-1);
 
 /* ---------- audio + wake lock ---------- */
-let AC=null;
-function beep(f=880,d=.12,v=.5,at=0){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state=='suspended')AC.resume();
- const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+at;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(v*.35,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
-const sndStart=k=>k=='work'?(beep(1320,.5,.7)):k=='rest'?(beep(520,.5,.6)):k=='man'?(beep(990,.18),beep(990,.18,.5,.22)):beep(700,.3);
-const sndEnd=()=>{beep(1320,.2);beep(1320,.2,.6,.25);beep(1760,.6,.7,.5)};
+let AC=null,MG=null;
+const SK=KEY+'.snd',SDEF={on:true,vol:80,count:'beep',work:'beep',rest:'beep',end:'beep'};
+let SND={...SDEF};try{Object.assign(SND,JSON.parse(localStorage.getItem(SK))||{})}catch(e){}
+const sndSave=()=>{try{localStorage.setItem(SK,JSON.stringify(SND))}catch(e){}};
+function ac(){AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state=='suspended')AC.resume();
+ if(!MG){const c=AC.createDynamicsCompressor();c.threshold.value=-10;c.ratio.value=6;MG=AC.createGain();MG.connect(c).connect(AC.destination)}
+ MG.gain.value=SND.on?SND.vol/100:0;return AC}
+function tone(f,d,v=.5,at=0,type='square',f2){try{const A=ac(),o=A.createOscillator(),g=A.createGain(),t=A.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v*.45,t+.01);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g).connect(MG);o.start(t);o.stop(t+d+.03)}catch(e){}}
+const bell=(f,at=0,v=.6)=>{tone(f,1.2,v,at,'sine');tone(f*2.76,.6,v*.35,at,'sine');tone(f*5.4,.25,v*.15,at,'sine')};
+const beep=(f=880,d=.12,v=.5,at=0)=>tone(f,d,v,at,'square');
+function say(txt){try{if(!SND.on||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='it-IT';u.rate=1.1;u.volume=Math.min(1,SND.vol/100);speechSynthesis.speak(u)}catch(e){}}
+const STYLES={beep:'Beep',soft:'Morbido',bell:'Campanella',whistle:'Fischietto',voice:'Voce',none:'Nessuno'};
+function play(ev,arg){if(!SND.on)return;const st=SND[ev]||'beep';if(st=='none')return;
+ if(ev=='count'){if(st=='voice')return say(String(arg||3));if(st=='soft')return tone(880,.16,.6,0,'sine');if(st=='bell')return bell(1320,0,.45);if(st=='whistle')return tone(2400,.09,.35,0,'sine');return beep(880,.12)}
+ if(ev=='work'){if(st=='voice')return say(arg||'Via');if(st=='soft')return tone(1046,.45,.7,0,'sine');if(st=='bell')return bell(1046);if(st=='whistle')return(tone(1800,.18,.5,0,'sine',2600),tone(2600,.35,.5,.2,'sine'));return beep(1320,.5,.7)}
+ if(ev=='rest'){if(st=='voice')return say('Rest');if(st=='soft')return tone(523,.5,.7,0,'sine');if(st=='bell')return(bell(784),bell(523,.35));if(st=='whistle')return tone(2400,.5,.5,0,'sine',1200);return beep(520,.5,.6)}
+ if(ev=='end'){if(st=='voice')return say('Allenamento finito');if(st=='soft')return(tone(784,.2,.6,0,'sine'),tone(988,.2,.6,.22,'sine'),tone(1318,.6,.7,.44,'sine'));if(st=='bell')return(bell(784),bell(988,.3),bell(1318,.6));if(st=='whistle')return(tone(2600,.25,.5,0,'sine'),tone(2600,.25,.5,.35,'sine'),tone(2600,.6,.5,.7,'sine'));return(beep(1320,.2),beep(1320,.2,.6,.25),beep(1760,.6,.7,.5))}}
+const sndStart=(k,lbl)=>k=='rest'?play('rest'):k=='prep'?play('count',''):play('work',lbl);
+const sndEnd=()=>play('end');
+
 let WL=null;async function lock(){try{if('wakeLock'in navigator){WL=await navigator.wakeLock.request('screen')}}catch(e){}}
 function unlock(){try{WL&&WL.release()}catch(e){}WL=null}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'&&R)lock()});
@@ -358,7 +390,7 @@ let R=null;const RK=KEY+'.run';
 const getRun=()=>{try{return JSON.parse(localStorage.getItem(RK))}catch(e){return null}};
 function saveRun(){if(!R||R.done)return;const s=R.S[R.i];try{localStorage.setItem(RK,JSON.stringify({id:R.w.id,name:R.w.name,i:R.i,n:R.S.length,left:s&&s.d!=null?Math.max(0,R.left):null,el:Date.now()-R.t0-R.pauseAcc-(R.paused?Date.now()-R.pauseAt:0)}))}catch(e){}}
 const clearRun=()=>{try{localStorage.removeItem(RK)}catch(e){}};
-async function start(w){const S=segs(w);if(!S.length)return;beep(1,.01,0);if(W.includes(w)){w.last=Date.now();save()}
+async function start(w){const S=segs(w);if(!S.length)return;try{ac()}catch(e){}if(W.includes(w)){w.last=Date.now();save()}
  const rk=getRun();let res=null;
  if(rk&&rk.id==w.id&&rk.i>0&&rk.i<S.length){const s=S[rk.i];
   const a=await ask('Workout lasciato a metà',`Eri a: ${s.lbl}${s.sub?' · '+s.sub:''} (passo ${rk.i+1} di ${S.length}). Vuoi continuare da dove hai lasciato?`,[['Ricomincia','r'],['Continua','c',1]]);
@@ -374,7 +406,7 @@ function showSeg(){const s=R.S[R.i];const run=$('#run');run.dataset.k=s.k;$('#rL
  $('#rPos').textContent=(R.i+1)+'/'+R.S.length;draw()}
 function enter(i){if(!R)return;if(i>=R.S.length){finish();return}R.i=Math.max(0,i);const s=R.S[R.i];
  R.left=s.d||0;R.end=Date.now()+R.left*1000;R.lastBeep=-1;R.paused=false;R.done=false;$('#rPause').textContent='Pausa';
- showSeg();sndStart(s.k);saveRun()}
+ showSeg();sndStart(s.k,s.lbl);saveRun()}
 function finish(){const run=$('#run');run.dataset.k='done';$('#rLbl').textContent='Finito!';$('#rSub').textContent=R.w.name;$('#rNote').textContent='';
  $('#rTime').classList.remove('hide');$('#rTime').textContent=fmt((Date.now()-R.t0-R.pauseAcc)/1000).replace(/^(\d+)$/,'0:$1');$('#rDone').classList.add('hide');$('#rNext').textContent='Tempo totale';
  R.done=true;clearRun();sndEnd();unlock()}
@@ -383,7 +415,7 @@ function draw(){if(!R||R.done)return;const s=R.S[R.i];
  const rem=R.S.slice(R.i+1).reduce((a,x)=>a+(x.d||0),0)+(s.d!=null?R.left:0);$('#rTot').textContent=fmtL(rem)}
 let lastSave=0;
 function tick(){if(R&&!R.done&&!R.paused){const s=R.S[R.i];if(s.d!=null){R.left=(R.end-Date.now())/1000;const c=Math.ceil(R.left);
-  if(c<=3&&c>=1&&c!==R.lastBeep){R.lastBeep=c;beep(880,.12)}
+  if(c<=3&&c>=1&&c!==R.lastBeep){R.lastBeep=c;play('count',c)}
   if(R.left<=0){enter(R.i+1);return requestAnimationFrame(tick)}draw();if(Date.now()-lastSave>2000){lastSave=Date.now();saveRun()}}}
  requestAnimationFrame(tick)}
 requestAnimationFrame(tick);
@@ -646,8 +678,20 @@ $('#impAI').onclick=async()=>{const txt=$('#impTxt').value.trim(),f=$('#impImg')
  catch(e){m.textContent=e&&e.code=='not_granted'?'Permesso negato.':'Non sono riuscito a leggerla'+(e&&e.message?': '+e.message:'')+'. Riprova o manda la scheda in chat.'}
  $('#impAI').disabled=false};
 
+
+/* ---------- impostazioni suoni ---------- */
+{const EVN=[['count','Conto alla rovescia 3-2-1'],['work','Inizio work / serie'],['rest','Inizio rest'],['end','Fine allenamento']];
+ const sRender=()=>{$('#sOn').checked=SND.on;$('#sVol').value=SND.vol;$('#sVolV').textContent=SND.vol+'%';$('#sVol').disabled=!SND.on;
+  $('#sEv').innerHTML=EVN.map(([k,l])=>`<div class="sev"><span>${l}</span><select data-se="${k}" aria-label="${l}"${SND.on?'':' disabled'}>${Object.entries(STYLES).map(([v,t])=>`<option value="${v}"${SND[k]==v?' selected':''}>${t}</option>`).join('')}</select><button class="ghost" data-sp="${k}" aria-label="Prova ${l}">▶</button></div>`).join('')};
+ $('#sOn').onchange=e=>{SND.on=e.target.checked;sndSave();sRender();if(SND.on)play('work')};
+ $('#sVol').oninput=e=>{SND.vol=+e.target.value;$('#sVolV').textContent=SND.vol+'%';sndSave()};
+ $('#sVol').onchange=()=>play('count',1);
+ $('#sEv').addEventListener('change',e=>{const k=e.target.dataset.se;if(k){SND[k]=e.target.value;sndSave();play(k,k=='count'?3:'')}});
+ $('#sEv').addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(b){const k=b.dataset.sp;if(!SND.on){b.blur();return}play(k,k=='count'?3:'')}});
+ $('#sReset').onclick=()=>{SND={...SDEF};sndSave();sRender()};
+ sRender()}
 /* ---------- nav ---------- */
-const TT={list:'Workout',quick:'Timer',imp:'Importa'};
+const TT={list:'Workout',quick:'Timer',imp:'Importa',set:'Impostazioni'};
 function show(vw){$$('main>section').forEach(s=>s.classList.toggle('hide',s.id!='v-'+vw));$$('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v==vw));$('#ttl').textContent=TT[vw];$('#wlInfo').classList.toggle('hide',vw!='list');
  try{localStorage.setItem(KEY+'.tab',vw)}catch(e){}}
 $$('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));

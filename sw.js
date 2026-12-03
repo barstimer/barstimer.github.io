@@ -1,5 +1,5 @@
 // Bars Timer – funziona offline. Cambia VERSION a ogni aggiornamento dell'app.
-const VERSION = 'bars-timer-v13';
+const VERSION = 'bars-timer-v14';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-maskable-512.png', './logo.svg'];
 
 self.addEventListener('install', e => {
