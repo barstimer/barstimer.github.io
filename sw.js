@@ -1,5 +1,5 @@
 // Bars Timer – funziona offline. Cambia VERSION a ogni aggiornamento dell'app.
-const VERSION = 'bars-timer-v20';
+const VERSION = 'bars-timer-v21';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-maskable-512.png', './logo.svg'];
 
 self.addEventListener('install', e => {
@@ -24,4 +24,34 @@ self.addEventListener('fetch', e => {
       const c = r.clone(); caches.open(VERSION).then(x => x.put(req, c)); return r;
     })));
   }
+});
+
+// Avvisi quando l'app è in background: la pagina manda la lista degli orari, il service worker suona la notifica.
+let job = null;
+self.addEventListener('message', e => {
+  const d = e.data; if (!d || d.t !== 'sched') return;
+  if (job) job.stop();
+  const ev = Array.isArray(d.ev) ? d.ev : [];
+  if (!ev.length) {
+    e.waitUntil(self.registration.getNotifications({ tag: 'bt' }).then(ns => ns.forEach(n => n.close())));
+    return;
+  }
+  let stopped = false, tid = null, wake = null;
+  const me = { stop() { stopped = true; clearTimeout(tid); wake && wake(); } };
+  job = me;
+  e.waitUntil((async () => {
+    for (const x of ev) {
+      const w = x.at - Date.now();
+      if (w > 0) await new Promise(r => { wake = r; tid = setTimeout(r, w); });
+      if (stopped) return;
+      await self.registration.showNotification(x.title, { body: x.body || '', tag: 'bt', renotify: true, silent: false, vibrate: [400, 200, 400, 200, 400], requireInteraction: false, icon: 'icon-192.png', badge: 'icon-192.png' });
+    }
+    if (job === me) job = null;
+  })());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    const c = cs.find(x => 'focus' in x); return c ? c.focus() : self.clients.openWindow('./');
+  }));
 });

@@ -182,6 +182,10 @@ textarea.ag{min-height:44px;height:44px;resize:none;overflow:hidden;line-height:
    <div id="sEv"></div>
    <button class="ghost" id="sReset" style="margin-top:6px">Ripristina suoni predefiniti</button>
   </div>
+  <div class="card"><h2>Avvisi fuori dall'app</h2>
+   <label class="sw"><input type="checkbox" id="nOn"><span>Notifica quando finisce il rest</span></label>
+   <p class="muted" style="margin:0" id="nMsg"></p>
+  </div>
    <p class="muted" style="text-align:center;margin:18px 0 6px">Bars Timer · © 2026 · Tutti i diritti riservati</p>
  </section>
 </main>
@@ -457,7 +461,7 @@ let R=null;const RK=KEY+'.run';
 const getRun=()=>{try{return JSON.parse(localStorage.getItem(RK))}catch(e){return null}};
 function saveRun(){if(!R||R.done)return;const s=R.S[R.i];try{localStorage.setItem(RK,JSON.stringify({id:R.w.id,name:R.w.name,i:R.i,n:R.S.length,left:s&&s.d!=null?Math.max(0,R.left):null,el:Date.now()-R.t0-R.pauseAcc-(R.paused?Date.now()-R.pauseAt:0)}))}catch(e){}}
 const clearRun=()=>{try{localStorage.removeItem(RK)}catch(e){}};
-async function start(w){const S=segs(w);if(!S.length)return;try{ac()}catch(e){}if(W.includes(w)){w.last=Date.now();save()}
+async function start(w){const S=segs(w);if(!S.length)return;try{ac()}catch(e){}nAsk();if(W.includes(w)){w.last=Date.now();save()}
  const rk=getRun();let res=null;
  if(rk&&rk.id==w.id&&rk.i>0&&rk.i<S.length){const s=S[rk.i];
   const a=await ask('Workout lasciato a metà',`Eri a: ${s.lbl}${subT(s)?' · '+subT(s):''} (passo ${rk.i+1} di ${S.length}). Vuoi continuare da dove hai lasciato?`,[['Ricomincia','r'],['Continua','c',1]]);
@@ -473,30 +477,51 @@ function showSeg(){const s=R.S[R.i];const run=$('#run');run.dataset.k=s.k;$('#rL
  if(s.k!='rest'&&s.k!='prep'){rN.textContent=n1&&n1.k=='rest'?'Rest: '+fmtL(n1.d):nx?'Poi: '+nx.lbl+(subT(nx)?' · '+subT(nx):''):'Ultimo!'}
  else rN.innerHTML=nx?`<span class="nl">${s.k=='prep'?'Si parte con':'Dopo il rest'}</span><span class="nb">${esc(nx.lbl)}${nx.sub?' · '+esc(nx.sub):''}</span>${nx.tag?`<span class="nt">${esc(nx.tag)}</span>`:''}`:'Ultimo!';
  $('#rPos').textContent=(R.i+1)+'/'+R.S.length;draw()}
-function enter(i){if(!R)return;if(i>=R.S.length){finish();return}R.i=Math.max(0,i);const s=R.S[R.i];
- R.left=s.d||0;R.end=Date.now()+R.left*1000;R.lastBeep=-1;R.paused=false;R.done=false;$('#rPause').textContent='Pausa';
- showSeg();sndStart(s.k,s.lbl);saveRun()}
+function enter(i,at){if(!R)return;if(i>=R.S.length){finish();return}R.i=Math.max(0,i);const s=R.S[R.i];
+ R.left=s.d||0;R.end=(at||Date.now())+R.left*1000;if(at)R.left=(R.end-Date.now())/1000;R.lastBeep=-1;R.paused=false;R.done=false;$('#rPause').textContent='Pausa';
+ showSeg();sndStart(s.k,s.lbl);saveRun();if(document.hidden&&R.i>(R.sj??-1))bgSched(0,1)}
 function finish(){const run=$('#run');run.dataset.k='done';$('#rLbl').textContent='Finito!';$('#rSub').textContent=R.w.name;$('#rTag').textContent='';$('#rNote').textContent='';
  $('#rTime').classList.remove('hide');$('#rTime').textContent=fmt((Date.now()-R.t0-R.pauseAcc)/1000).replace(/^(\d+)$/,'0:$1');$('#rDone').classList.add('hide');$('#rNext').textContent='Tempo totale';
- R.done=true;clearRun();sndEnd();unlock()}
+ R.done=true;clearRun();sndEnd();unlock();if(!document.hidden)bgSched(1)}
 function draw(){if(!R||R.done)return;const s=R.S[R.i];
  if(s.d!=null){$('#rTime').textContent=fmt(R.left);$('#rBar i').style.width=(s.d?100*(1-R.left/s.d):0)+'%'}else $('#rBar i').style.width='0';
  const rem=R.S.slice(R.i+1).reduce((a,x)=>a+(x.d||0),0)+(s.d!=null?R.left:0);$('#rTot').textContent=fmtL(rem)}
 let lastSave=0;
 function tick(){if(R&&!R.done&&!R.paused){const s=R.S[R.i];if(s.d!=null){R.left=(R.end-Date.now())/1000;const c=Math.ceil(R.left);
   if(c<=3&&c>=1&&c!==R.lastBeep){R.lastBeep=c;play('count',c)}
-  if(R.left<=0){enter(R.i+1);return requestAnimationFrame(tick)}draw();if(Date.now()-lastSave>2000){lastSave=Date.now();saveRun()}}}
+  if(R.left<=0){/* recupera anche i passi a tempo finiti mentre eri fuori dall'app */let t=R.end,j=R.i+1;const now=Date.now();
+   while(j<R.S.length&&R.S[j].d!=null&&t+R.S[j].d*1000<=now){t+=R.S[j].d*1000;j++}
+   enter(j,t);return requestAnimationFrame(tick)}draw();if(Date.now()-lastSave>2000){lastSave=Date.now();saveRun()}}}
  requestAnimationFrame(tick)}
 requestAnimationFrame(tick);
 setInterval(()=>{if(document.hidden)tick()},500);
-addEventListener('pagehide',saveRun);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRun()});
+addEventListener('pagehide',saveRun);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRun();if(R)R.sj=-1;bgSched(!document.hidden)});
+/* ---------- avvisi quando sei in un'altra app (notifiche) ---------- */
+const NK=KEY+'.notif';let NOTIF=true;try{NOTIF=localStorage.getItem(NK)!='0'}catch(e){}
+const hhmm=t=>new Date(t).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const nOk=()=>NOTIF&&'Notification'in window&&Notification.permission=='granted'&&'serviceWorker'in navigator;
+const nAsk=()=>{try{if(NOTIF&&'Notification'in window&&Notification.permission=='default')return Notification.requestPermission()}catch(e){}return Promise.resolve()};
+const sLine=s=>s?(s.k=='rest'?'Rest '+fmtL(s.d):s.lbl+(s.sub?' · '+s.sub:'')+(s.tag?' · '+s.tag:'')):'';
+async function bgSched(cancel,loud){try{if(!('serviceWorker'in navigator))return;const reg=await navigator.serviceWorker.getRegistration();if(!reg||!reg.active)return;
+ const send=ev=>reg.active.postMessage({t:'sched',ev});
+ if(cancel||!R||R.done||R.paused||!nOk()){send([]);return}
+ const s=R.S[R.i];if(s.d==null){R.sj=R.i;send([]);return}
+ const ev=[];let t=R.end;for(let j=R.i+1;j<=R.S.length;j++){const x=R.S[j];
+  if(!x){ev.push({at:t,title:'Allenamento finito!',body:R.w.name});break}
+  if(x.k=='rest')ev.push({at:t,title:sLine(x)+' · fino alle '+hhmm(t+x.d*1000),body:(()=>{const nx=R.S.slice(j+1).find(y=>y.k!='rest');return nx?'Poi: '+sLine(nx):'Ultimo!'})()});
+  else ev.push({at:t,title:(s.k=='rest'||s.k=='prep'?'Rest finito! Vai: ':'Via: ')+x.lbl,body:[x.sub,x.tag].filter(Boolean).join(' · ')});
+  if(x.d==null||t-Date.now()>6*60e3)break;t+=x.d*1000}
+ const nx=R.S.slice(R.i+1).find(y=>y.k!='rest');
+ R.sj=R.i+ev.length;
+ await reg.showNotification(s.k=='rest'?'Rest · finisce alle '+hhmm(R.end):sLine(s)+' · fino alle '+hhmm(R.end),{body:nx?'Poi: '+sLine(nx):'Ultimo!',tag:'bt',silent:!loud,renotify:!!loud,vibrate:loud?[400,200,400]:undefined,icon:'icon-192.png',badge:'icon-192.png'});
+ send(ev)}catch(e){}}
 $('#rPause').onclick=()=>{if(!R||R.done)return;if(R.paused){R.end=Date.now()+R.left*1000;R.pauseAcc+=Date.now()-R.pauseAt;R.paused=false;$('#rPause').textContent='Pausa'}
  else{R.paused=true;R.pauseAt=Date.now();$('#rPause').textContent='Riprendi'}saveRun()};
 $('#rSkip').onclick=()=>R&&!R.done&&enter(R.i+1);
 $('#rPrev').onclick=()=>{if(!R)return;if(R.done){enter(R.S.length-1);return}enter(R.i-1)};
 $('#rDone').onclick=()=>R&&enter(R.i+1);
 let skipPop=false;const popBack=()=>{if(history.state&&(history.state.run||history.state.ed)){skipPop=true;history.back()}};
-function exitRun(fromPop){saveRun();R=null;unlock();$('#sch').classList.add('hide');$('#run').classList.add('hide');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(!fromPop)popBack();renderList()}
+function exitRun(fromPop){saveRun();R=null;bgSched(1);unlock();$('#sch').classList.add('hide');$('#run').classList.add('hide');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(!fromPop)popBack();renderList()}
 $('#rX').onclick=()=>exitRun();
 addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}
  const reP=s=>{try{history.pushState(s,'')}catch(e){}};
@@ -794,6 +819,10 @@ $('#impAI').onclick=async()=>{const txt=$('#impTxt').value.trim(),f=$('#impImg')
  $('#sEv').addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(b){const k=b.dataset.sp;if(!SND.on){b.blur();return}play(k,k=='count'?3:'')}});
  $('#sReset').onclick=()=>{SND={...SDEF};sndSave();sRender()};
  sRender()}
+/* ---------- impostazioni avvisi ---------- */
+{const nRender=()=>{$('#nOn').checked=NOTIF;const P='Notification'in window?Notification.permission:'none';
+  $('#nMsg').textContent=!NOTIF?'Spento.':P=='none'?'Questo telefono/browser non supporta le notifiche.':P=='denied'?'Notifiche bloccate: attivale per Chrome (o per Bars Timer) nelle impostazioni di Android.':P=='default'?'Al primo avvio ti chiederà il permesso.':'Se passi a un\'altra app durante il timer, vedi una notifica con l\'orario di fine e il telefono suona/vibra quando il rest finisce. Android a volte la ritarda (risparmio batteria).'};
+ $('#nOn').onchange=async e=>{NOTIF=e.target.checked;try{localStorage.setItem(NK,NOTIF?'1':'0')}catch(_){}if(NOTIF)await nAsk();nRender()};nRender()}
 /* ---------- nav ---------- */
 const TT={list:'Workout',quick:'Timer',imp:'Importa',set:'Impostazioni'};
 let lastTab='list';const GG=$('#gear').innerHTML,GX='<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
