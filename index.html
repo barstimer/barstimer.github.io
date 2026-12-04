@@ -182,9 +182,16 @@ textarea.ag{min-height:44px;height:44px;resize:none;overflow:hidden;line-height:
    <div id="sEv"></div>
    <button class="ghost" id="sReset" style="margin-top:6px">Ripristina suoni predefiniti</button>
   </div>
-  <div class="card"><h2>Avvisi fuori dall'app</h2>
-   <label class="sw"><input type="checkbox" id="nOn"><span>Notifica quando finisce il rest</span></label>
-   <p class="muted" style="margin:0" id="nMsg"></p>
+  <div class="card"><h2>Notifiche</h2>
+   <p class="muted" style="margin:0 0 8px">Quando passi a un'altra app durante il timer.</p>
+   <label class="sw"><input type="checkbox" id="nOn"><span>Notifiche attive</span></label>
+   <div id="nSub">
+   <label class="sw"><input type="checkbox" id="nSnd"><span>Suono a fine rest</span></label>
+   <label class="sw"><input type="checkbox" id="nVib"><span>Vibrazione a fine rest</span></label>
+   <label class="sw"><input type="checkbox" id="nStat"><span>Mostra l'orario di fine rest quando esci</span></label>
+   <button class="ghost" id="nTest" style="padding:0">Prova notifica (tra 3 s)</button>
+   </div>
+   <p class="muted" style="margin:6px 0 0" id="nMsg"></p>
   </div>
    <p class="muted" style="text-align:center;margin:18px 0 6px">Bars Timer · © 2026 · Tutti i diritti riservati</p>
  </section>
@@ -498,12 +505,15 @@ setInterval(()=>{if(document.hidden)tick()},500);
 addEventListener('pagehide',saveRun);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRun();if(R)R.sj=-1;bgSched(!document.hidden)});
 /* ---------- avvisi quando sei in un'altra app (notifiche) ---------- */
 const NK=KEY+'.notif';let NOTIF=true;try{NOTIF=localStorage.getItem(NK)!='0'}catch(e){}
+const NSK=KEY+'.notifOpt';let NS={snd:true,vib:true,stat:true};try{Object.assign(NS,JSON.parse(localStorage.getItem(NSK))||{})}catch(e){}
+const nsSave=()=>{try{localStorage.setItem(NSK,JSON.stringify(NS))}catch(e){}};
+const nLoud=()=>({silent:!(NS.snd||NS.vib),vib:NS.vib,snd:NS.snd});
 const hhmm=t=>new Date(t).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const nOk=()=>NOTIF&&'Notification'in window&&Notification.permission=='granted'&&'serviceWorker'in navigator;
 const nAsk=()=>{try{if(NOTIF&&'Notification'in window&&Notification.permission=='default')return Notification.requestPermission()}catch(e){}return Promise.resolve()};
 const sLine=s=>s?(s.k=='rest'?'Rest '+fmtL(s.d):s.lbl+(s.sub?' · '+s.sub:'')+(s.tag?' · '+s.tag:'')):'';
 async function bgSched(cancel,loud){try{if(!('serviceWorker'in navigator))return;const reg=await navigator.serviceWorker.getRegistration();if(!reg||!reg.active)return;
- const send=ev=>reg.active.postMessage({t:'sched',ev});
+ const send=ev=>reg.active.postMessage({t:'sched',ev,o:nLoud()});
  if(cancel||!R||R.done||R.paused||!nOk()){send([]);return}
  const s=R.S[R.i];if(s.d==null){R.sj=R.i;send([]);return}
  const ev=[];let t=R.end;for(let j=R.i+1;j<=R.S.length;j++){const x=R.S[j];
@@ -513,7 +523,7 @@ async function bgSched(cancel,loud){try{if(!('serviceWorker'in navigator))return
   if(x.d==null||t-Date.now()>6*60e3)break;t+=x.d*1000}
  const nx=R.S.slice(R.i+1).find(y=>y.k!='rest');
  R.sj=R.i+ev.length;
- await reg.showNotification(s.k=='rest'?'Rest · finisce alle '+hhmm(R.end):sLine(s)+' · fino alle '+hhmm(R.end),{body:nx?'Poi: '+sLine(nx):'Ultimo!',tag:'bt',silent:!loud,renotify:!!loud,vibrate:loud?[400,200,400]:undefined,icon:'icon-192.png',badge:'icon-192.png'});
+ if(loud||NS.stat)await reg.showNotification(s.k=='rest'?'Rest · finisce alle '+hhmm(R.end):sLine(s)+' · fino alle '+hhmm(R.end),{body:nx?'Poi: '+sLine(nx):'Ultimo!',tag:'bt',silent:!loud||!(NS.snd||NS.vib),renotify:!!loud,vibrate:loud&&NS.vib?[400,200,400]:[],icon:'icon-192.png',badge:'icon-192.png'});
  send(ev)}catch(e){}}
 $('#rPause').onclick=()=>{if(!R||R.done)return;if(R.paused){R.end=Date.now()+R.left*1000;R.pauseAcc+=Date.now()-R.pauseAt;R.paused=false;$('#rPause').textContent='Pausa'}
  else{R.paused=true;R.pauseAt=Date.now();$('#rPause').textContent='Riprendi'}saveRun()};
@@ -820,8 +830,11 @@ $('#impAI').onclick=async()=>{const txt=$('#impTxt').value.trim(),f=$('#impImg')
  $('#sReset').onclick=()=>{SND={...SDEF};sndSave();sRender()};
  sRender()}
 /* ---------- impostazioni avvisi ---------- */
-{const nRender=()=>{$('#nOn').checked=NOTIF;const P='Notification'in window?Notification.permission:'none';
-  $('#nMsg').textContent=!NOTIF?'Spento.':P=='none'?'Questo telefono/browser non supporta le notifiche.':P=='denied'?'Notifiche bloccate: attivale per Chrome (o per Bars Timer) nelle impostazioni di Android.':P=='default'?'Al primo avvio ti chiederà il permesso.':'Se passi a un\'altra app durante il timer, vedi una notifica con l\'orario di fine e il telefono suona/vibra quando il rest finisce. Android a volte la ritarda (risparmio batteria).'};
+{const nRender=()=>{$('#nOn').checked=NOTIF;$('#nSub').classList.toggle('hide',!NOTIF);$('#nSnd').checked=NS.snd;$('#nVib').checked=NS.vib;$('#nStat').checked=NS.stat;const P='Notification'in window?Notification.permission:'none';
+  $('#nMsg').textContent=!NOTIF?'Spento.':P=='none'?'Questo telefono/browser non supporta le notifiche.':P=='denied'?'Notifiche bloccate: attivale per Chrome (o per Bars Timer) nelle impostazioni di Android.':P=='default'?'Al primo avvio ti chiederà il permesso.':'Attive. Android può ritardarle col risparmio batteria. Il tipo di suono lo scegli in Android: Impostazioni → App → Chrome → Notifiche → barstimer.github.io.'+(!NS.snd&&!NS.vib?' Ora la notifica arriva senza suono né vibrazione.':'')};
+ [['nSnd','snd'],['nVib','vib'],['nStat','stat']].forEach(([id,k])=>$('#'+id).onchange=e=>{NS[k]=e.target.checked;nsSave();nRender()});
+ $('#nTest').onclick=async()=>{await nAsk();nRender();try{const reg=await navigator.serviceWorker.getRegistration();if(!reg||!reg.active||Notification.permission!='granted'){$('#nMsg').textContent='Prova non possibile: permesso notifiche mancante o app non installata da https.';return}
+  reg.active.postMessage({t:'sched',o:nLoud(),ev:[{at:Date.now()+3000,title:'Rest finito! Vai: Pull-up',body:'Prova notifica Bars Timer'}]});$('#nMsg').textContent='Esci dall\'app ora: tra 3 secondi arriva la notifica.'}catch(e){}};
  $('#nOn').onchange=async e=>{NOTIF=e.target.checked;try{localStorage.setItem(NK,NOTIF?'1':'0')}catch(_){}if(NOTIF)await nAsk();nRender()};nRender()}
 /* ---------- nav ---------- */
 const TT={list:'Workout',quick:'Timer',imp:'Importa',set:'Impostazioni'};

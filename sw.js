@@ -1,5 +1,5 @@
 // Bars Timer – funziona offline. Cambia VERSION a ogni aggiornamento dell'app.
-const VERSION = 'bars-timer-v21';
+const VERSION = 'bars-timer-v22';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './icon-maskable-512.png', './logo.svg'];
 
 self.addEventListener('install', e => {
@@ -31,7 +31,7 @@ let job = null;
 self.addEventListener('message', e => {
   const d = e.data; if (!d || d.t !== 'sched') return;
   if (job) job.stop();
-  const ev = Array.isArray(d.ev) ? d.ev : [];
+  const ev = Array.isArray(d.ev) ? d.ev : [], o = d.o || null;
   if (!ev.length) {
     e.waitUntil(self.registration.getNotifications({ tag: 'bt' }).then(ns => ns.forEach(n => n.close())));
     return;
@@ -44,7 +44,7 @@ self.addEventListener('message', e => {
       const w = x.at - Date.now();
       if (w > 0) await new Promise(r => { wake = r; tid = setTimeout(r, w); });
       if (stopped) return;
-      await self.registration.showNotification(x.title, { body: x.body || '', tag: 'bt', renotify: true, silent: false, vibrate: [400, 200, 400, 200, 400], requireInteraction: false, icon: 'icon-192.png', badge: 'icon-192.png' });
+      await self.registration.showNotification(x.title, { body: x.body || '', tag: 'bt', renotify: true, silent: !!(o && o.silent), vibrate: o && !o.vib ? [] : [400, 200, 400, 200, 400], requireInteraction: false, icon: 'icon-192.png', badge: 'icon-192.png' });
     }
     if (job === me) job = null;
   })());
