@@ -484,7 +484,7 @@ async function start(w){const S=segs(w);if(!S.length)return;try{ac()}catch(e){}n
  if(res&&res.left!=null&&res.left>0){R.left=res.left;R.end=Date.now()+R.left*1000;R.paused=true;R.pauseAt=Date.now();$('#rPause').textContent='Riprendi';draw()}}
 function showSeg(){const s=R.S[R.i];const run=$('#run');run.dataset.k=s.k;$('#rLbl').textContent=s.lbl;$('#rSub').textContent=s.sub;$('#rTag').textContent=s.tag||'';$('#rNote').textContent=s.note||'';
  const man=s.d==null;$('#rTime').classList.toggle('hide',man);$('#rDone').classList.toggle('hide',!man);$('#rPause').disabled=man;
- const nx=R.S.slice(R.i+1).find(x=>x.k!='rest'),n1=R.S[R.i+1],rN=$('#rNext');
+ const nx=R.S.slice(R.i+1).find(x=>x.k!='rest'&&x.k!='go'),n1=R.S[R.i+1],rN=$('#rNext');
  if(s.k!='rest'&&s.k!='prep'){rN.textContent=s.k=='go'&&n1?'Poi: work '+fmtL(n1.d):n1&&n1.k=='rest'?'Rest: '+fmtL(n1.d):nx?'Poi: '+nx.lbl+(subT(nx)?' · '+subT(nx):''):'Ultimo!'}
  else rN.innerHTML=nx?`<span class="nl">${s.k=='prep'?'Si parte con':'Dopo il rest'}</span><span class="nb">${esc(nx.lbl)}${nx.sub?' · '+esc(nx.sub):''}</span>${nx.tag?`<span class="nt">${esc(nx.tag)}</span>`:''}`:'Ultimo!';
  $('#rPos').textContent=(R.i+1)+'/'+R.S.length;draw()}
@@ -522,10 +522,11 @@ async function bgSched(cancel,loud){try{if(!('serviceWorker'in navigator))return
  const s=R.S[R.i];if(s.d==null){R.sj=R.i;send([]);return}
  const ev=[];let t=R.end;for(let j=R.i+1;j<=R.S.length;j++){const x=R.S[j];
   if(!x){ev.push({at:t,title:'Allenamento finito!',body:R.w.name});break}
-  if(x.k=='rest')ev.push({at:t,title:sLine(x)+' · fino alle '+hhmm(t+x.d*1000),body:(()=>{const nx=R.S.slice(j+1).find(y=>y.k!='rest');return nx?'Poi: '+sLine(nx):'Ultimo!'})()});
+  if(x.k=='rest')ev.push({at:t,title:sLine(x)+' · fino alle '+hhmm(t+x.d*1000),body:(()=>{const nx=R.S.slice(j+1).find(y=>y.k!='rest'&&y.k!='go');return nx?'Poi: '+sLine(nx):'Ultimo!'})()});
+  else if(x.k=='go')ev.push({at:t,title:'Preparati: '+x.sub,body:[x.tag,'parte tra 3 secondi'].filter(Boolean).join(' · ')});
   else ev.push({at:t,title:(s.k=='rest'||s.k=='prep'?'Rest finito! Vai: ':'Via: ')+x.lbl,body:[x.sub,x.tag].filter(Boolean).join(' · ')});
   if(x.d==null||t-Date.now()>6*60e3)break;t+=x.d*1000}
- const nx=R.S.slice(R.i+1).find(y=>y.k!='rest');
+ const nx=R.S.slice(R.i+1).find(y=>y.k!='rest'&&y.k!='go');
  R.sj=R.i+ev.length;
  if(loud||NS.stat)await reg.showNotification(s.k=='rest'?'Rest · finisce alle '+hhmm(R.end):sLine(s)+' · fino alle '+hhmm(R.end),{body:nx?'Poi: '+sLine(nx):'Ultimo!',tag:'bt',silent:!loud||!(NS.snd||NS.vib),renotify:!!loud,vibrate:loud&&NS.vib?[400,200,400]:[],icon:'icon-192.png',badge:'icon-192.png'});
  send(ev)}catch(e){}}
