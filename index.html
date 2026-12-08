@@ -347,7 +347,7 @@ $('#wlist').addEventListener('click',e=>{const t=e.target.closest('button');if(!
 let edI=-1,edW=null,edRB=null;
 const F={sets:[['name','Esercizio','t'],['sets','Serie','n'],['reps','Reps','t'],['rest','Rest (s)','n'],['note','Note / zavorra','t']],
  interval:[['name','Nome','t'],['wmode','Work a','s'],['work','Work (s)','n'],['reps','Reps (se a reps)','t'],['rest','Rest (s)','n'],['rounds','Giri','n'],['sets','Serie','n'],['setRest','Rec. tra serie (s)','n'],['exercises','Esercizi (separati da virgola)','l']],
- seq:[['name','Esercizio','t'],['text','Note coach (riga originale, solo da leggere)','a']],
+ seq:[['name','Esercizio','t'],['text','Testo esercizio (cambialo e premi Rileggi)','a']],
  timer:[['name','Nome','t'],['dur','Durata (s)','n'],['note','Note','t']],
  emom:[['name','Nome','t'],['every','Ogni (s)','n'],['rounds','Giri','n'],['reps','Reps','t'],['exercises','Esercizi (alternati)','l']]};
 const XI='<svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -366,7 +366,7 @@ function renderEd(){const only=edRB!=null,L=edW.blocks.length;
   +(b.type=='seq'?'<label>Passi</label>':'')+(b.restBefore?rRow(b,i,'restBefore','prima di questo esercizio'):'')
   +(b.type=='seq'?stepsHTML(stepsOf(b),i+'.steps',0)+addG(i+'.steps.'+b.steps.length,0):'')
   +(i<L-1&&b.restAfter?rRow(b,i,'restAfter','prima del prossimo esercizio'):'')
-  +(b.type=='seq'&&b.text&&!only?`<button class="ghost sm" data-rp="${i}"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg> Rileggi dalle note (sovrascrive i passi)</button>`:'')+'</div>'});
+  +(b.type=='seq'&&b.text?`<button class="ghost sm" data-rp="${i}"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg> Rileggi il testo (rifà i passi)</button>`:'')+'</div>'});
  if(!only)h+=`<div class="row" style="margin:10px 0 4px"><button class="grow" data-ab="${L}">+ Aggiungi esercizio…</button></div>`;
  $('#edB').innerHTML=h;agAll($('#edB'))}
 const addG=(p,lv)=>`<button class="ins add" data-ad="${p}" data-lv="${lv}">+ Aggiungi…</button>`;
@@ -417,6 +417,7 @@ $('#edB').addEventListener('input',e=>{const t=e.target;
  if(t.dataset.sp){markEd(t.dataset.sp);const nd=getP(t.dataset.sp),f=t.dataset.f;if(['d','n','rest'].includes(f)){nd[f]=n(t.value);if(f=='d')nd.lbl='';if(f=='rest')nd.restLbl=''}else nd[f]=t.value;
   if(f=='t')renderEd();return}
  if(!t.dataset.k)return;const b=edW.blocks[+t.dataset.i];
+ if(t.dataset.k=='text')b.tx=1;
  b[t.dataset.k]=t.dataset.tp=='n'?n(t.value):t.dataset.tp=='l'?t.value.split(',').map(s=>s.trim()).filter(Boolean):t.value});
 const focusEl=sel=>{const el=$(sel);if(el){el.focus();try{el.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}}};
 $('#edB').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
@@ -432,11 +433,22 @@ $('#edB').addEventListener('click',async e=>{const t=e.target.closest('button');
  if(t.dataset.sx){const[a,i]=parP(t.dataset.sx);a.splice(i,1);renderEd();return}
  if(t.dataset.sm){const[a,i]=parP(t.dataset.sm),j=i+ +t.dataset.d;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];renderEd()}return}
  if(t.dataset.z){edW.blocks[+t.dataset.z][t.dataset.zk]=0;renderEd();return}
- if(t.dataset.rp){const b=edW.blocks[+t.dataset.rp];b.steps=seqTop(b.text);renderEd();return}
+ if(t.dataset.rp){await reread(+t.dataset.rp);return}
  if(t.dataset.x){edW.blocks.splice(+t.dataset.x,1);renderEd()}
  if(t.dataset.m){const i=+t.dataset.m,j=i+ +t.dataset.d;if(j>=0&&j<edW.blocks.length){[edW.blocks[i],edW.blocks[j]]=[edW.blocks[j],edW.blocks[i]];renderEd()}}});
 $('#edX').onclick=()=>tryCloseEd();
-$('#edOk').onclick=()=>{edW.name=$('#edN').value||'Workout';edW.prep=n($('#edP').value);edW.blocks.forEach(b=>{if(b.type=='seq'&&b.ed)b.text=serSteps(stepsOf(b));delete b.ed});
+/* rilettura del testo: se qualcosa non è chiaro chiede */
+async function reread(i){const b=edW.blocks[i],old=b.steps,ns=seqTop(b.text||'');
+ if(!ns.length){await ask('Non ho capito il testo','Non trovo né serie né rest. Correggi il testo e riprova.',[['Ok','o',1]]);return false}
+ b.steps=ns;delete b.ed;b.tx=0;const w=chkSeq(b,b.text||'');b.chk=w;renderEd();
+ if(w.length){const a=await ask('Non sono sicuro di aver capito','Guarda i passi qui sotto. Non sono sicuro di:\n• '+w.join('\n• '),[['Annulla rilettura','u'],['Tieni, controllo io','k',1]]);
+  if(a!=='k'){b.steps=old;b.chk=[];renderEd();return false}}
+ return true}
+$('#edOk').onclick=async()=>{
+ for(let i=0;i<edW.blocks.length;i++){const b=edW.blocks[i];if(b.type!='seq'||!b.tx||(edRB!=null&&i!==edRB))continue;
+  const a=await ask('Testo modificato',`Hai cambiato il testo di "${b.name||'esercizio'}". Lo rileggo per rifare i passi?`,[['No, tieni i passi','n'],['Rileggi','r',1]]);
+  if(a==null)return;if(a=='r'){if(!await reread(i))return}else{b.tx=0;if(!b.ed)b.keepT=1}}
+ edW.name=$('#edN').value||'Workout';edW.prep=n($('#edP').value);edW.blocks.forEach(b=>{if(b.type=='seq'&&b.ed)b.text=serSteps(stepsOf(b));delete b.ed;delete b.tx;delete b.keepT});
  if(edRB!=null){const nw=norm(edW);nw.last=R?R.w.last:0;closeEd();applyRun(nw);return}
  edW=norm(edW);if(edI<0)W.unshift(edW);else W[edI]=edW;save();renderList();closeEd()};
 let delArm=0;$('#edDel').onclick=()=>{if(Date.now()-delArm>3000){delArm=Date.now();$('#edDel').textContent='Tocca ancora per eliminare';return}
@@ -542,7 +554,7 @@ function exitRun(fromPop){saveRun();R=null;bgSched(1);unlock();$('#sch').classLi
 $('#rX').onclick=()=>exitRun();
 addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}
  const reP=s=>{try{history.pushState(s,'')}catch(e){}};
- if($('#am').open){$('#am').dispatchEvent(new Event('cancel',{cancelable:true}));reP({ed:1});return}
+ if($('#am').open){$('#am').dispatchEvent(new Event('cancel',{cancelable:true}));reP($('#ed').open||!R?{ed:1}:{run:1});return}
  if($('#ask').open){$('#ask').dispatchEvent(new Event('cancel',{cancelable:true}));reP($('#ed').open||!R?{ed:1}:{run:1});return}
  if($('#le').open){$('#le').close();reP({run:1});return}
  if($('#ed').open){reP({ed:1});tryCloseEd();return}
@@ -559,10 +571,20 @@ $('#schL').addEventListener('click',e=>{const t=e.target.closest('button');if(!t
  if(t.dataset.e!=null)editSeg(+t.dataset.e)});
 /* matita = modifica l'esercizio intero (tutti i passi) */
 function editSeg(j){if(!R)return;const s=R.S[j];if(!s)return;if(s.bi>=0&&R.w.blocks[s.bi])openEd(W.indexOf(R.w),s.bi);else liveEdit(j)}
-function applyRun(nw){if(!R)return;const old=R.S[R.i]||{},ob=old.bi,f0=R.S.findIndex(x=>x.bi===ob),off=Math.max(0,R.i-f0),oldD=old.d;
- const wi=W.indexOf(R.w);if(wi>=0){W[wi]=nw;save();renderList()}R.w=nw;R.S=segs(nw);
- if(!R.S.length){exitRun();return}
- let ni=R.S.findIndex(x=>x.bi===ob);if(ni<0)ni=Math.min(R.i,R.S.length-1);else ni+=Math.min(off,R.S.filter(x=>x.bi===ob).length-1);
+async function applyRun(nw){if(!R)return;const old=R.S[R.i]||{},ob=old.bi,f0=R.S.findIndex(x=>x.bi===ob),off=Math.max(0,R.i-f0),oldD=old.d;
+ const NS=segs(nw);if(!NS.length){const wi=W.indexOf(R.w);if(wi>=0){W[wi]=nw;save();renderList()}exitRun();return}
+ const key=x=>[x.k=='go'?'work':x.k,x.sub,x.tag].join('|'),nf=NS.findIndex(x=>x.bi===ob);
+ let ni;
+ if(nf<0)ni=Math.min(R.i,NS.length-1);
+ else{const want=nf+off,c=NS.map((x,j)=>j).filter(j=>NS[j].bi===ob&&key(NS[j])===key(old));
+  const tg=x=>String(x.tag||'').replace(/\/\d+/g,''),c2=c.length?c:NS.map((x,j)=>j).filter(j=>NS[j].bi===ob&&NS[j].k==old.k&&NS[j].sub===old.sub);
+  const c3=c2.filter(j=>tg(NS[j])===tg(old)),cc=c3.length?c3:c2;
+  if(cc.length)ni=cc.reduce((a,j)=>Math.abs(j-want)<Math.abs(a-want)?j:a);
+  else if(off==0)ni=nf;
+  else{/* non trovo il punto: chiedo da dove riprendere */
+   const opts=NS.map((x,j)=>[j,x]).filter(([j,x])=>x.bi===ob&&x.k!='go').map(([j,x])=>[j,x.k=='rest'?'Rest '+fmtL(x.d):x.sub||x.lbl,x.k=='rest'?'pr':'pw',[x.tag,j==want?'stesso numero di passo':''].filter(Boolean).join(' · ')]);
+   const p=await pick('Da dove riprendo?',opts);ni=p!=null?p:Math.min(want,nf+NS.filter(x=>x.bi===ob).length-1)}}
+ if(!R)return;const wi=W.indexOf(R.w);if(wi>=0){W[wi]=nw;save();renderList()}R.w=nw;R.S=NS;
  R.i=Math.max(0,ni);const nc=R.S[R.i];
  if(nc.d!=null&&nc.d!==oldD){R.left=nc.d;R.end=Date.now()+R.left*1000;R.lastBeep=-1;if(R.paused)R.pauseAt=Date.now()}
  showSeg();saveRun();if(!$('#sch').classList.contains('hide'))renderSch()}
@@ -584,7 +606,7 @@ $('#leOk').onclick=()=>{const s=R&&R.S[leJ];if(!s){$('#le').close();return}const
  if(nc.d!=null&&nc.d!==oldD){R.left=nc.d;R.end=Date.now()+R.left*1000;R.lastBeep=-1;if(R.paused)R.pauseAt=Date.now()}
  showSeg();saveRun();if(!$('#sch').classList.contains('hide'))renderSch();$('#le').close()};
 /* ---------- dialog domanda ---------- */
-function ask(title,msg,btns){return new Promise(res=>{const d=$('#ask');$('#askH').textContent=title;$('#askM').textContent=msg;
+function ask(title,msg,btns){return new Promise(res=>{const d=$('#ask');$('#askH').textContent=title;$('#askM').textContent=msg;$('#askM').style.whiteSpace='pre-line';
  $('#askB').innerHTML=btns.map(([l,v,p],i)=>`<button data-i="${i}"${p?' class="pri"':''}>${esc(l)}</button>`).join('');
  const done=v=>{d.onclose=null;d.close();res(v)};
  $('#askB').onclick=e=>{const b=e.target.closest('button');if(b)done(btns[+b.dataset.i][1])};
@@ -763,6 +785,10 @@ function chkSeq(b,raw){const w=[],fl=flat(b.steps),sets=fl.filter(x=>x.k=='set')
  const got=[];walk(b.steps,got);const G=new Set(got.map(x=>x.replace(',','.')));
  const miss=[...new Set((b.text.match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>x.replace(',','.')).filter(x=>x!='1'&&x!='0'&&!G.has(x)))];
  if(miss.length)w.push(`parte del testo non usata (numeri ${miss.slice(0,6).join(', ')}): ricontrolla i passi`);
+ {const KW=new Set('rest rec recupero rip giri giro serie set sec secondi min minuti tra the and max reps rep ogni per entro emom amrap una uno lato kg'.split(' '));
+  const used=[];const wk=a=>a.forEach(x=>{used.push(x.lbl||'',x.restLbl||'',x.t||'');if(x.steps)wk(x.steps)});wk(b.steps);const U=(used.join(' ')+' '+(b.name||'')).toLowerCase();
+  const lost=[...new Set((String(b.text||'').toLowerCase().match(/[a-zà-ÿ]{3,}/g)||[]).filter(x=>!KW.has(x)&&!U.includes(x)))];
+  if(lost.length)w.push(`parole non usate nei passi: ${lost.slice(0,6).join(', ')}`)}
  if(!b.name||b.name.length>40)w.push('nome esercizio da controllare');
  return w}
 function secs(m,s,u){m=+m;if(s!=null&&s!=='')return m*60+ +s;return /^('|’|m|min)/i.test(u||'')?m*60:m}
